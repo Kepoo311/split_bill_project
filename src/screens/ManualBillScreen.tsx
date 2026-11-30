@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity, FlatList, StyleSheet } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { View, TextInput, TouchableOpacity, FlatList, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BillItem, RootStackParamList } from '../types';
 import { TopBar } from '../components/TopBar';
 import { generateId } from '../utils/ids';
 import { colors } from '../theme';
-import { AppText } from '../components/AppText';
+import { AppText, fontFamilies } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ManualBill'>;
@@ -57,7 +57,7 @@ export const ManualBillScreen: React.FC<Props> = ({ navigation }) => {
     { id: generateId(), nama_item: '', harga: 0, assignedTo: [] },
   ]);
 
-  const handleUpdate = (id: string, field: 'nama_item' | 'harga', value: string) => {
+  const handleUpdate = useCallback((id: string, field: 'nama_item' | 'harga', value: string) => {
     setItems((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -68,15 +68,15 @@ export const ManualBillScreen: React.FC<Props> = ({ navigation }) => {
         return { ...item, nama_item: value };
       }),
     );
-  };
+  }, []);
 
-  const handleDelete = (id: string) => {
+  const handleDelete = useCallback((id: string) => {
     setItems((prev) => prev.filter((item) => item.id !== id));
-  };
+  }, []);
 
-  const handleAdd = () => {
+  const handleAdd = useCallback(() => {
     setItems((prev) => [...prev, { id: generateId(), nama_item: '', harga: 0, assignedTo: [] }]);
-  };
+  }, []);
 
   const validItems = items.filter((item) => item.nama_item.trim() && item.harga > 0);
 
@@ -89,7 +89,7 @@ export const ManualBillScreen: React.FC<Props> = ({ navigation }) => {
       <TopBar
         title="Isi Manual"
         onBack={() => navigation.goBack()}
-        backLabel="← Batal"
+        backLabel="Batal"
         right={
           <TouchableOpacity onPress={handleAdd} style={styles.addBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel="Tambah baris item">
             <AppText style={styles.addBtnText}>+ Item</AppText>
@@ -101,36 +101,43 @@ export const ManualBillScreen: React.FC<Props> = ({ navigation }) => {
         Buat tagihan tanpa struk — isi nama item dan harganya, lalu lanjut bagi ke anggota.
       </AppText>
 
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
-          <ManualRow item={item} onUpdate={handleUpdate} onDelete={handleDelete} />
-        )}
-        ListFooterComponent={<View style={{ height: 20 }} />}
-      />
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <FlatList
+          data={items}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          renderItem={({ item }) => (
+            <ManualRow item={item} onUpdate={handleUpdate} onDelete={handleDelete} />
+          )}
+          ListFooterComponent={<View style={{ height: 20 }} />}
+        />
 
-      <View style={styles.footer}>
-        <AppText style={styles.footerMeta}>
-          {validItems.length} item siap dibagikan
-        </AppText>
-        <TouchableOpacity
-          style={[styles.proceedBtn, validItems.length === 0 && styles.proceedDisabled]}
-          onPress={handleProceed}
-          disabled={validItems.length === 0}
-          accessibilityRole="button"
-          accessibilityLabel="Lanjut ke bagi tagihan"
-        >
-          <AppText style={styles.proceedText}>Lanjut ke Bagi Tagihan →</AppText>
-        </TouchableOpacity>
-      </View>
+        <View style={styles.footer}>
+          <AppText style={styles.footerMeta}>
+            {validItems.length} item siap dibagikan
+          </AppText>
+          <TouchableOpacity
+            style={[styles.proceedBtn, validItems.length === 0 && styles.proceedDisabled]}
+            onPress={handleProceed}
+            disabled={validItems.length === 0}
+            accessibilityRole="button"
+            accessibilityLabel="Lanjut ke bagi tagihan"
+          >
+            <AppText style={styles.proceedText}>Lanjut ke Bagi Tagihan →</AppText>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   hint: {
     fontSize: 11,
     color: colors.textDim,
@@ -152,11 +159,11 @@ const styles = StyleSheet.create({
     minHeight: 60,
   },
   nameInput: {
-    fontFamily: 'IBMPlexSans_400Regular', flex: 1, fontSize: 14, color: colors.text, fontWeight: '500', padding: 4 },
+    fontFamily: fontFamilies.regular, flex: 1, fontSize: 14, color: colors.text, fontWeight: '500', padding: 4 },
   priceWrap: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
   currency: { fontSize: 12, color: colors.textDim, marginRight: 4, fontWeight: '600' },
   priceInput: {
-    fontFamily: 'IBMPlexSans_700Bold',
+    fontFamily: fontFamilies.bold,
     fontSize: 14,
     fontWeight: '700',
     color: colors.accent,
@@ -170,7 +177,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
     borderRadius: 6,
   },
-  deleteText: { color: colors.danger, fontSize: 13, fontWeight: '800' },
   addBtn: {
     paddingVertical: 6,
     paddingHorizontal: 10,

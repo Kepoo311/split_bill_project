@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useBillStore } from '../store/billStore';
@@ -9,7 +9,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { Image } from 'expo-image';
 import Share from 'react-native-share';
 import { captureRef } from 'react-native-view-shot';
-import { CyberModal } from '../components/CyberModal';
+import { useCyberAlert } from '../hooks/useCyberAlert';
 import { TopBar } from '../components/TopBar';
 import { colors } from '../theme';
 import { formatDateShortTime, formatNumber, formatRupiah } from '../utils/format';
@@ -26,22 +26,13 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
   const [deselected, setDeselected] = useState<ReadonlySet<string>>(new Set());
   const shareCardRef = useRef<View>(null);
 
-  // Modal State
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalTitle, setModalTitle] = useState('');
-  const [modalMsg, setModalMsg] = useState('');
-
-  const showCyberAlert = (title: string, message: string) => {
-    setModalTitle(title);
-    setModalMsg(message);
-    setModalVisible(true);
-  };
+  const { showCyberAlert, cyberAlertModal } = useCyberAlert();
 
   useEffect(() => {
     loadPaymentMethods().catch(() => {
       showCyberAlert('Gagal Memuat', 'Metode pembayaran lokal tidak dapat dibaca.');
     });
-  }, [loadPaymentMethods]);
+  }, [loadPaymentMethods, showCyberAlert]);
 
   const toggleMethod = (id: string) => {
     setDeselected((prev) => {
@@ -55,15 +46,9 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
     });
   };
 
-  const buildShareText = () => {
+  const shareText = useMemo(() => {
     let msg = `⚡ *TAGIHAN SPLIT BILL BY KEPOX - ${bill.title.toUpperCase()}*\n`;
-    msg += `📅 Tanggal: ${new Date(bill.date).toLocaleString('id-ID', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })}\n`;
+    msg += `📅 Tanggal: ${formatDateShortTime(bill.date)}\n`;
     msg += `💰 Total Tagihan: Rp ${formatNumber(bill.grandTotal)}\n`;
     if (bill.tax > 0) msg += `• Pajak: Rp ${formatNumber(bill.tax)}\n`;
     if (bill.service > 0) msg += `• Biaya Layanan: Rp ${formatNumber(bill.service)}\n`;
@@ -102,11 +87,11 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
 
     msg += `\n_Dihitung otomatis via Split Bill By KepoX_`;
     return msg;
-  };
+  }, [bill, paymentMethods, deselected]);
 
   const handleShareSystem = async () => {
     try {
-      const message = buildShareText();
+      const message = shareText;
       // QRIS yang file gambarnya hilang di-skip, bukan menggagalkan share;
       // tanpa QRIS sama sekali cukup share teks (urls kosong membuat share
       // Android gagal).
@@ -157,8 +142,7 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const handleCopyText = async () => {
-    const message = buildShareText();
-    await Clipboard.setStringAsync(message);
+    await Clipboard.setStringAsync(shareText);
     showCyberAlert('Tersalin!', 'Teks format WhatsApp berhasil disalin ke clipboard.');
   };
 
@@ -265,7 +249,7 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.card}>
           <AppText style={styles.sectionHeader}>Preview Teks WhatsApp / Medsos</AppText>
           <View style={styles.textPreviewBox}>
-            <AppText style={styles.previewTextContent}>{buildShareText()}</AppText>
+            <AppText style={styles.previewTextContent}>{shareText}</AppText>
           </View>
         </View>
 
@@ -292,26 +276,20 @@ export const ShareBillScreen: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {/* Action Buttons */}
-        <TouchableOpacity style={styles.shareBtnPrimary} onPress={handleShareSystem}>
+        <TouchableOpacity style={styles.shareBtnPrimary} onPress={handleShareSystem} accessibilityRole="button">
           <AppText style={styles.shareBtnText}>Bagikan ke WhatsApp / Medsos</AppText>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.copyBtnSecondary} onPress={handleShareImage}>
+        <TouchableOpacity style={styles.copyBtnSecondary} onPress={handleShareImage} accessibilityRole="button">
           <AppText style={styles.copyBtnText}>Bagikan sebagai Gambar</AppText>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.copyBtnSecondary} onPress={handleCopyText}>
+        <TouchableOpacity style={styles.copyBtnSecondary} onPress={handleCopyText} accessibilityRole="button">
           <AppText style={styles.copyBtnText}>Salin Teks ke Clipboard</AppText>
         </TouchableOpacity>
       </ScrollView>
 
-      <CyberModal
-        visible={modalVisible}
-        title={modalTitle}
-        message={modalMsg}
-        buttons={[{ text: 'OK', onPress: () => setModalVisible(false) }]}
-        onClose={() => setModalVisible(false)}
-      />
+      {cyberAlertModal}
     </SafeAreaView>
   );
 };
@@ -333,12 +311,12 @@ const styles = StyleSheet.create({
   subHint: { fontSize: 11, color: colors.textSubtle, lineHeight: 16, marginBottom: 12 },
   noPaymentNotice: {
     padding: 12,
-    backgroundColor: 'rgba(251, 146, 60, 0.14)',
+    backgroundColor: colors.warningSoft,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#FB923C',
+    borderColor: colors.warning,
   },
-  noPaymentText: { color: '#FDBA74', fontSize: 11, fontWeight: '600' },
+  noPaymentText: { color: colors.warning, fontSize: 11, fontWeight: '600' },
   paymentSelectRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -375,7 +353,7 @@ const styles = StyleSheet.create({
   paymentDetail: { color: colors.textSubtle, fontSize: 11, marginTop: 2 },
   qrisGallery: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
   qrisBox: { alignItems: 'center' },
-  qrisImage: { width: 140, height: 140, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, backgroundColor: '#FFF' },
+  qrisImage: { width: 140, height: 140, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.text },
   qrisLabel: { color: colors.textMuted, fontSize: 11, fontWeight: '600', marginTop: 4 },
   textPreviewBox: {
     backgroundColor: colors.bg,
@@ -384,18 +362,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  previewTextContent: { color: '#CBD5E1', fontSize: 11, lineHeight: 17, fontFamily: 'monospace' },
+  previewTextContent: { color: colors.textMuted, fontSize: 11, lineHeight: 17 },
   shareBtnPrimary: {
     backgroundColor: colors.success,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     marginBottom: 10,
-    shadowColor: colors.success,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 5,
   },
   shareBtnText: { color: colors.bg, fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
   copyBtnSecondary: {
@@ -405,6 +378,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.accent,
+    marginBottom: 10,
   },
   copyBtnText: { color: colors.accent, fontSize: 13, fontWeight: '800', letterSpacing: 0.2 },
   imageCard: {

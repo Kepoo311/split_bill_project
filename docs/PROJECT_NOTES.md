@@ -6,13 +6,18 @@ Pengetahuan operasional proyek ini (untuk manusia & agent). Terakhir diperbarui:
 
 | Item | Nilai |
 |---|---|
-| Versi app | `1.2.0` (runtime policy `appVersion`) |
-| Channel OTA | `preview` (Android) |
-| Test | `npm test` — 191 check di 7 suite, semua harus hijau |
-| Lint | `npx expo lint` — dipertahankan **0 masalah** |
-| CI | GitHub Actions: `npm ci → tsc → lint → test` tiap push/PR |
+| Versi app | `1.2.0` (runtime policy `appVersion`, `com.anonymous.SplitBillApp`, Android-only) |
+| Stack Expo | Expo SDK `~57.0.31`, React Native `^0.86.3`, React `^19.2.3`, TypeScript `~6.0.3` |
+| Native workflow | **CNG** (`/android` & `/ios` di-gitignore; config via `app.json` + plugins) |
+| Dev client & native | `expo-dev-client`, ML Kit OCR (`@react-native-ml-kit/text-recognition`), `react-native-share`, `react-native-view-shot`, `expo-camera`, `expo-image-picker`, `expo-local-authentication` |
+| EAS | Owner `kepoxx`, `projectId: 20466dcc-2296-4b56-a5ad-04f88c034647`, `appVersionSource: local`, `requireCommit: true` |
+| Channel OTA | `preview` (Android APK internal), `production` (APK); cek OTA saat launch, tiap 4 jam, & foreground (throttle 15m) |
+| Test | `npm test` — 191 check di 7 suite (`scripts/test-*.ts`), semua harus hijau |
+| Lint | `npx expo lint` (ESLint flat `eslint-config-expo/flat`) — dipertahankan **0 masalah** |
+| CI | GitHub Actions (`.github/workflows/ci.yml`): Node 22 → `npm ci → tsc → lint → test` tiap push/PR |
 | Distribusi | APK internal via EAS + GitHub Release (tag `Beta`, rolling) |
 | Font | IBM Plex Sans via `expo-font`; semua teks UI lewat `src/components/AppText.tsx` |
+| Entry & Navigasi | `index.js` → `App.js` (`ErrorBoundary → LockGate → AppNavigator`) — **React Navigation v7** (`native-stack`, bukan Expo Router) |
 
 ## ⚠️ Aturan v1.2.0 (font native)
 
@@ -57,20 +62,30 @@ npx eas-cli@latest build -p android --profile preview --non-interactive
 
 ```
 src/
-├── utils/ocrParser.ts      # parser struk murni — 58+ test regression JANGAN rusakin invariant
-├── utils/ocrLearning.ts    # fitur belajar: cache koreksi + kamus merchant (re-parse data lama)
-├── utils/ocrProcessor.ts   # rekonstruksi baris visual dari blok ML Kit
-├── utils/calculateSplit.ts # UANG — invariant: Σ totalBayar = grandTotal PERSIS
-├── utils/groupBalance.ts   # saldo grup (Σ = 0) + netting transfer minimum (maks n-1)
-├── utils/stats.ts          # statistik; dayKey WAJIB zero-pad (rentang string compare)
-├── utils/format.ts         # formatter Intl di-cache — JANGAN `toLocaleString` inline di render
-├── utils/ids.ts            # generateId() — Hermes TIDAK punya crypto.randomUUID
-├── store/billStore.ts      # riwayat/pembayaran/learning; semua mutasi write-before-state + THROW
-├── store/groupStore.ts     # grup patungan (settlement + bukti TF opsional)
-├── store/updateStore.ts    # OTA + changelog + preferensi (autoUpdate, biometricLock)
-├── theme.ts                # design tokens — JANGAN hardcode hex baru
-scripts/test-*.ts           # 6 suite test (dijalankan npm test)
+├── navigation/AppNavigator.tsx  # Native stack (13 screen) + ChangelogModal + useAppUpdates
+├── screens/                     # Splash, Home, CameraScanner, Ocr, ManualBill, Split, Summary,
+│                                # HistoryDetail, ShareBill, Groups, GroupDetail, Stats, Settings
+├── components/                  # AppText, TopBar, LockGate, ErrorBoundary, CyberModal, ChangelogModal, UpdateBanner
+├── hooks/                       # useAppUpdates (siklus OTA), useCyberAlert
+├── constants/changelog.ts       # Data changelog in-app
+├── types/index.ts               # Model data (BillHistory, BillGroup, dll) & RootStackParamList
+├── utils/ocrParser.ts           # parser struk murni — 58+ test regression JANGAN rusakin invariant
+├── utils/ocrLearning.ts         # fitur belajar: cache koreksi + kamus merchant (re-parse data lama)
+├── utils/ocrProcessor.ts        # rekonstruksi baris visual dari blok ML Kit
+├── utils/calculateSplit.ts      # UANG — invariant: Σ totalBayar = grandTotal PERSIS
+├── utils/groupBalance.ts        # saldo grup (Σ = 0) + netting transfer minimum (maks n-1)
+├── utils/stats.ts               # statistik; dayKey WAJIB zero-pad (rentang string compare)
+├── utils/historyFilter.ts       # filter & pencarian riwayat struk
+├── utils/format.ts              # formatter Intl di-cache — JANGAN `toLocaleString` inline di render
+├── utils/ids.ts                 # generateId() — Hermes TIDAK punya crypto.randomUUID
+├── store/billStore.ts           # riwayat/pembayaran/learning; semua mutasi write-before-state + THROW
+├── store/groupStore.ts          # grup patungan (settlement + bukti TF opsional)
+├── store/updateStore.ts         # OTA + changelog + preferensi (autoUpdate, biometricLock)
+├── theme.ts                     # design tokens — JANGAN hardcode hex baru
+scripts/test-*.ts                # 7 suite test (dijalankan npm test)
 ```
+
+Config plugins aktif di `app.json`: `expo-build-properties` (Android ProGuard + shrinkResources), `expo-image-picker` (teks permission ID), `react-native-share` (`enableBase64ShareAndroid: false`), `expo-splash-screen`, `expo-image`, `expo-font`.
 
 ## Konvensi kode (yang sudah diterapkan — pertahankan)
 

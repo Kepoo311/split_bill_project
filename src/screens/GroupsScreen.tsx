@@ -1,34 +1,36 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, TextInput, TouchableOpacity, Pressable, FlatList, StyleSheet } from 'react-native';
+import { View, TextInput, Pressable, FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
 import { TopBar } from '../components/TopBar';
 import { CyberModal } from '../components/CyberModal';
 import { useGroupStore } from '../store/groupStore';
+import { useCyberAlert } from '../hooks/useCyberAlert';
 import { colors } from '../theme';
-import { AppText } from '../components/AppText';
+import { AppText, fontFamilies } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Groups'>;
 
 interface GroupCardProps {
+  id: string;
   name: string;
   memberCount: number;
   billCount: number;
-  onPress: () => void;
-  onDelete: () => void;
+  onPress: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
-function GroupCardBase({ name, memberCount, billCount, onPress, onDelete }: GroupCardProps) {
+function GroupCardBase({ id, name, memberCount, billCount, onPress, onDelete }: GroupCardProps) {
   return (
     <Pressable
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={onPress}
+      onPress={() => onPress(id)}
       accessibilityRole="button"
       accessibilityLabel={`Buka grup ${name}, ${memberCount} anggota, ${billCount} struk`}
     >
-      <View style={{ flex: 1 }}>
+      <View style={styles.flex}>
         <AppText style={styles.cardTitle} numberOfLines={1}>
           {name}
         </AppText>
@@ -36,15 +38,15 @@ function GroupCardBase({ name, memberCount, billCount, onPress, onDelete }: Grou
           {memberCount} anggota • {billCount} struk
         </AppText>
       </View>
-      <TouchableOpacity
-        style={styles.deleteBtn}
-        onPress={onDelete}
+      <Pressable
+        style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}
+        onPress={() => onDelete(id)}
         hitSlop={8}
         accessibilityRole="button"
         accessibilityLabel={`Hapus grup ${name}`}
       >
         <AppText style={styles.deleteBtnText}>Hapus</AppText>
-      </TouchableOpacity>
+      </Pressable>
     </Pressable>
   );
 }
@@ -55,12 +57,11 @@ export const GroupsScreen: React.FC<Props> = ({ navigation }) => {
   const loadGroups = useGroupStore((s) => s.loadGroups);
   const createGroup = useGroupStore((s) => s.createGroup);
   const deleteGroup = useGroupStore((s) => s.deleteGroup);
+  const { showCyberAlert, cyberAlertModal } = useCyberAlert();
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [alertMsg, setAlertMsg] = useState('');
-  const [showAlert, setShowAlert] = useState(false);
 
   useEffect(() => {
     loadGroups();
@@ -70,18 +71,22 @@ export const GroupsScreen: React.FC<Props> = ({ navigation }) => {
     (id: string) => navigation.navigate('GroupDetail', { groupId: id }),
     [navigation],
   );
+  const requestDelete = useCallback((id: string) => setPendingDelete(id), []);
 
   const handleCreate = async () => {
     const name = newName.trim();
     if (!name) {
-      setAlertMsg('Kasih nama grupnya dulu, mis. "Kosan" atau "Tim Futsal".');
-      setShowAlert(true);
+      showCyberAlert('Nama kosong', 'Kasih nama grupnya dulu, mis. "Kosan" atau "Tim Futsal".');
       return;
     }
-    const group = await createGroup(name);
-    setNewName('');
-    setShowCreate(false);
-    openGroup(group.id);
+    try {
+      const group = await createGroup(name);
+      setNewName('');
+      setShowCreate(false);
+      openGroup(group.id);
+    } catch {
+      showCyberAlert('Gagal', 'Grup baru tidak dapat dibuat. Coba lagi.');
+    }
   };
 
   const pendingGroup = groups.find((g) => g.id === pendingDelete);
@@ -94,14 +99,15 @@ export const GroupsScreen: React.FC<Props> = ({ navigation }) => {
         keyExtractor={(g) => g.id}
         contentContainerStyle={styles.list}
         ListHeaderComponent={
-          <TouchableOpacity
-            style={styles.addBtn}
+          <Pressable
+            style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
             onPress={() => setShowCreate(true)}
             accessibilityRole="button"
             accessibilityLabel="Buat grup patungan baru"
           >
-            <AppText style={styles.addBtnText}>＋ Buat Grup Patungan</AppText>
-          </TouchableOpacity>
+            <Ionicons name="add" size={18} color={colors.accent} />
+            <AppText style={styles.addBtnText}>Buat Grup Patungan</AppText>
+          </Pressable>
         }
         ListEmptyComponent={
           <View style={styles.emptyBox}>
@@ -116,22 +122,23 @@ export const GroupsScreen: React.FC<Props> = ({ navigation }) => {
         }
         renderItem={({ item }) => (
           <GroupCard
+            id={item.id}
             name={item.name}
             memberCount={item.members.length}
             billCount={item.entries.length}
-            onPress={() => openGroup(item.id)}
-            onDelete={() => setPendingDelete(item.id)}
+            onPress={openGroup}
+            onDelete={requestDelete}
           />
         )}
       />
 
       <CyberModal
         visible={showCreate}
-        title="Grup Baru"
+        title="Grup baru"
         message="Nama grup patungan:"
         onClose={() => setShowCreate(false)}
         buttons={[
-          { text: 'Batal', style: 'cancel' },
+          { text: 'Batal', style: 'cancel', onPress: () => setShowCreate(false) },
           { text: 'Buat', onPress: handleCreate },
         ]}
       >
@@ -142,49 +149,50 @@ export const GroupsScreen: React.FC<Props> = ({ navigation }) => {
           value={newName}
           onChangeText={setNewName}
           maxLength={40}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={handleCreate}
+          accessibilityLabel="Nama grup"
         />
       </CyberModal>
 
       <CyberModal
         visible={pendingDelete !== null}
-        title="Hapus Grup"
+        title="Hapus grup"
         message={`Yakin hapus grup "${pendingGroup?.name ?? ''}"? Struk di riwayat TIDAK ikut terhapus — hanya catatan grupnya yang hilang.`}
         onClose={() => setPendingDelete(null)}
         buttons={[
-          { text: 'Batal', style: 'cancel' },
+          { text: 'Batal', style: 'cancel', onPress: () => setPendingDelete(null) },
           {
             text: 'Hapus',
             style: 'destructive',
             onPress: async () => {
-              if (pendingDelete) {
-                try {
-                  await deleteGroup(pendingDelete);
-                } catch {
-                  setAlertMsg('Grup gagal dihapus. Coba lagi.');
-                  setShowAlert(true);
-                }
-              }
+              const id = pendingDelete;
               setPendingDelete(null);
+              if (!id) return;
+              try {
+                await deleteGroup(id);
+              } catch {
+                showCyberAlert('Gagal', 'Grup gagal dihapus. Coba lagi.');
+              }
             },
           },
         ]}
       />
 
-      <CyberModal
-        visible={showAlert}
-        title="INFO"
-        message={alertMsg}
-        onClose={() => setShowAlert(false)}
-        buttons={[{ text: 'OK' }]}
-      />
+      {cyberAlertModal}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.7 },
   list: { padding: 16, paddingBottom: 40 },
   addBtn: {
+    flexDirection: 'row',
+    gap: 6,
     borderWidth: 1,
     borderColor: colors.accentBorder,
     backgroundColor: colors.accentSoft,
@@ -195,7 +203,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: 'center',
   },
-  addBtnText: { color: colors.accent, fontSize: 13, fontWeight: '800', letterSpacing: 0.2 },
+  addBtnText: { color: colors.accent, fontSize: 13, fontWeight: '700', letterSpacing: 0.2 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -208,17 +216,18 @@ const styles = StyleSheet.create({
     minHeight: 64,
   },
   cardPressed: { borderColor: colors.accentBorder },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   cardMeta: { fontSize: 11, color: colors.textDim, marginTop: 4 },
   deleteBtn: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
     backgroundColor: colors.dangerSoft,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.danger,
   },
-  deleteBtnText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
+  deleteBtnText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
   emptyBox: {
     padding: 24,
     backgroundColor: colors.surface,
@@ -227,17 +236,16 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     alignItems: 'center',
   },
-  emptyIcon: { fontSize: 32, marginBottom: 8 },
-  emptyText: { color: colors.text, fontSize: 14, fontWeight: '800', marginBottom: 6 },
+  emptyText: { color: colors.text, fontSize: 14, fontWeight: '700', marginTop: 8, marginBottom: 6 },
   emptySubtext: { color: colors.textDim, fontSize: 11, textAlign: 'center', lineHeight: 17 },
   input: {
-    fontFamily: 'IBMPlexSans_400Regular',
+    fontFamily: fontFamilies.regular,
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    minHeight: 44,
     fontSize: 14,
     color: colors.text,
     marginBottom: 8,

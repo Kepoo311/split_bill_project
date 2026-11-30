@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch, ActivityIndicator } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, ScrollView, Switch, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -13,10 +13,10 @@ import { useUpdateStore, type UpdateResult } from '../store/updateStore';
 import { CHANGELOG } from '../constants/changelog';
 import { PaymentMethod, RootStackParamList } from '../types';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CyberModal } from '../components/CyberModal';
 import { TopBar } from '../components/TopBar';
+import { useCyberAlert } from '../hooks/useCyberAlert';
 import { colors } from '../theme';
-import { AppText } from '../components/AppText';
+import { AppText, fontFamilies } from '../components/AppText';
 import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -32,10 +32,8 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const [accountName, setAccountName] = useState('');
   const [qrisImageUri, setQrisImageUri] = useState<string | undefined>(undefined);
 
-  // Modal State
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalTitle, setModalTitle] = useState('');
-  const [modalMsg, setModalMsg] = useState('');
+  // Modal
+  const { showCyberAlert, cyberAlertModal } = useCyberAlert();
 
   // State section Pembaruan Aplikasi
   const autoUpdate = useUpdateStore((s) => s.autoUpdate);
@@ -47,28 +45,30 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const [biometricsAvailable, setBiometricsAvailable] = useState(false);
 
   useEffect(() => {
+    let mounted = true;
     (async () => {
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const enrolled = await LocalAuthentication.isEnrolledAsync();
-      setBiometricsAvailable(hasHardware && enrolled);
+      try {
+        const hasHardware = await LocalAuthentication.hasHardwareAsync();
+        const enrolled = hasHardware && (await LocalAuthentication.isEnrolledAsync());
+        if (mounted) setBiometricsAvailable(enrolled);
+      } catch {
+        if (mounted) setBiometricsAvailable(false);
+      }
     })();
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   useEffect(() => {
     useUpdateStore.getState().loadPrefs();
   }, []);
 
-  const showCyberAlert = (title: string, message: string) => {
-    setModalTitle(title);
-    setModalMsg(message);
-    setModalVisible(true);
-  };
-
   useEffect(() => {
     loadPaymentMethods().catch(() => {
       showCyberAlert('Gagal Memuat', 'Metode pembayaran lokal tidak dapat dibaca.');
     });
-  }, [loadPaymentMethods]);
+  }, [loadPaymentMethods, showCyberAlert]);
 
   const persistQrisImage = async (uri: string) => {
     if (!FileSystem.documentDirectory) {
@@ -90,7 +90,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     }
 
     const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       quality: 0.8,
     });
 
@@ -138,20 +138,41 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
     }
   };
 
-  const handleDeletePayment = async (id: string) => {
-    try {
-      await deletePaymentMethod(id);
-    } catch {
-      showCyberAlert('Gagal Menghapus', 'Metode pembayaran tidak dapat dihapus dari penyimpanan lokal.');
-    }
+  const handleDeletePayment = (pm: PaymentMethod) => {
+    showCyberAlert(
+      'Hapus metode pembayaran',
+      `Hapus "${pm.name}" dari daftar? Info ini tidak akan dicantumkan lagi saat menagih.`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deletePaymentMethod(pm.id);
+            } catch {
+              showCyberAlert('Gagal Menghapus', 'Metode pembayaran tidak dapat dihapus dari penyimpanan lokal.');
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleToggleAutoUpdate = async (value: boolean) => {
-    await useUpdateStore.getState().setAutoUpdate(value);
+    try {
+      await useUpdateStore.getState().setAutoUpdate(value);
+    } catch {
+      showCyberAlert('Gagal', 'Preferensi update tidak tersimpan.');
+    }
   };
 
   const handleToggleBiometricLock = async (value: boolean) => {
-    await useUpdateStore.getState().setBiometricLock(value);
+    try {
+      await useUpdateStore.getState().setBiometricLock(value);
+    } catch {
+      showCyberAlert('Gagal', 'Preferensi kunci biometrik tidak tersimpan.');
+    }
   };
 
   const handleCheckUpdate = async () => {
@@ -168,7 +189,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleExport = async () => {
     try {
-      const json = useBillStore.getState().exportData();
+      const json = await useBillStore.getState().exportData();
       if (!FileSystem.cacheDirectory) {
         throw new Error('Penyimpanan sementara tidak tersedia.');
       }
@@ -201,7 +222,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       const summary = await useBillStore.getState().importData(text);
       showCyberAlert(
         'Impor Selesai',
-        `Riwayat +${summary.historyAdded} • Pembayaran +${summary.paymentsAdded} • Koreksi OCR +${summary.learningAdded}\n\nData yang sudah ada tidak diduplikasi.`,
+        `Riwayat +${summary.historyAdded} • Grup +${summary.groupsAdded} • Pembayaran +${summary.paymentsAdded} • Koreksi OCR +${summary.learningAdded}\n\nData yang sudah ada tidak diduplikasi.`,
       );
     } catch (e) {
       showCyberAlert('Impor Gagal', e instanceof Error ? e.message : 'Data tidak dapat diimpor.');
@@ -213,10 +234,13 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
       <TopBar
         title="Pengaturan"
         onBack={() => navigation.goBack()}
-        right={<View style={{ width: 60 }} />}
       />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Form Tambah Pembayaran */}
         <View style={styles.card}>
           <AppText style={styles.sectionHeader}>Tambah Info Pembayaran</AppText>
@@ -225,12 +249,14 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </AppText>
 
           {/* Tab Selector Jenis */}
-          <View style={styles.typeSelector}>
+          <View style={styles.typeSelector} accessibilityRole="radiogroup">
             {(['bank', 'ewallet', 'qris'] as const).map((t) => (
               <TouchableOpacity
                 key={t}
                 style={[styles.typeButton, methodType === t && styles.typeButtonActive]}
                 onPress={() => setMethodType(t)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: methodType === t }}
               >
                 <AppText style={[styles.typeText, methodType === t && styles.typeTextActive]}>
                   {t === 'bank' ? 'Bank' : t === 'ewallet' ? 'E-Wallet' : 'QRIS'}
@@ -239,34 +265,37 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             ))}
           </View>
 
-          <AppText style={styles.fieldLabel}>Nama Penyedia / Label</AppText>
+          <AppText style={styles.fieldLabel}>Nama penyedia / label</AppText>
           <TextInput
             style={styles.input}
             placeholder={methodType === 'bank' ? 'Contoh: BCA / Mandiri / Jago' : methodType === 'ewallet' ? 'Contoh: GoPay / Dana / OVO' : 'Contoh: QRIS Toko / QRIS Pribadi'}
-            placeholderTextColor="#64748B"
+            placeholderTextColor={colors.textDim}
             value={name}
             onChangeText={setName}
+            accessibilityLabel="Nama penyedia"
           />
 
           {methodType !== 'qris' && (
             <>
-              <AppText style={styles.fieldLabel}>Nomor Rekening / No. HP E-Wallet</AppText>
+              <AppText style={styles.fieldLabel}>Nomor rekening / no. HP e-wallet</AppText>
               <TextInput
                 style={styles.input}
                 placeholder="1234567890 / 08123456789"
-                placeholderTextColor="#64748B"
+                placeholderTextColor={colors.textDim}
                 keyboardType="numeric"
                 value={accountNumber}
                 onChangeText={setAccountNumber}
+                accessibilityLabel="Nomor rekening atau nomor HP"
               />
 
-              <AppText style={styles.fieldLabel}>Atas Nama (A/N)</AppText>
+              <AppText style={styles.fieldLabel}>Atas nama (a.n.)</AppText>
               <TextInput
                 style={styles.input}
                 placeholder="Contoh: Niko Andrean"
-                placeholderTextColor="#64748B"
+                placeholderTextColor={colors.textDim}
                 value={accountName}
                 onChangeText={setAccountName}
+                accessibilityLabel="Atas nama"
               />
             </>
           )}
@@ -282,12 +311,20 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
                     contentFit="cover"
                     transition={200}
                   />
-                  <TouchableOpacity style={styles.qrisChangeBtn} onPress={handlePickQrisImage}>
+                  <TouchableOpacity
+                    style={styles.qrisChangeBtn}
+                    onPress={handlePickQrisImage}
+                    accessibilityRole="button"
+                  >
                     <AppText style={styles.qrisChangeText}>Ganti Foto QRIS</AppText>
                   </TouchableOpacity>
                 </View>
               ) : (
-                <TouchableOpacity style={styles.uploadPlaceholder} onPress={handlePickQrisImage}>
+                <TouchableOpacity
+                  style={styles.uploadPlaceholder}
+                  onPress={handlePickQrisImage}
+                  accessibilityRole="button"
+                >
                   <Ionicons name="camera-outline" size={22} color={colors.accent} />
                   <AppText style={styles.uploadText}>Pilih Foto QRIS dari Galeri</AppText>
                 </TouchableOpacity>
@@ -295,8 +332,8 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           )}
 
-          <TouchableOpacity style={styles.btnSave} onPress={handleAddPayment}>
-            <AppText style={styles.btnSaveText}>+ Simpan Rekening / QRIS</AppText>
+          <TouchableOpacity style={styles.btnSave} onPress={handleAddPayment} accessibilityRole="button">
+            <AppText style={styles.btnSaveText}>Simpan Rekening / QRIS</AppText>
           </TouchableOpacity>
         </View>
 
@@ -312,7 +349,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               <View style={{ flex: 1 }}>
                 <View style={styles.paymentCardHeader}>
                   <AppText style={styles.paymentBadge}>
-                    {pm.type === 'bank' ? 'BANK' : pm.type === 'ewallet' ? 'E-WALLET' : 'QRIS'}
+                    {pm.type === 'bank' ? 'Bank' : pm.type === 'ewallet' ? 'E-Wallet' : 'QRIS'}
                   </AppText>
                   <AppText style={styles.paymentName}>{pm.name}</AppText>
                 </View>
@@ -334,7 +371,10 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
               <TouchableOpacity
                 style={styles.deleteBtn}
-                onPress={() => handleDeletePayment(pm.id)}
+                onPress={() => handleDeletePayment(pm)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={`Hapus ${pm.name}`}
               >
                 <AppText style={styles.deleteBtnText}>Hapus</AppText>
               </TouchableOpacity>
@@ -357,7 +397,8 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               value={autoUpdate}
               onValueChange={handleToggleAutoUpdate}
               trackColor={{ true: colors.info, false: colors.border }}
-              thumbColor="#F9FAFB"
+              thumbColor={colors.text}
+              accessibilityLabel="Update otomatis"
             />
           </View>
 
@@ -365,14 +406,17 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <TouchableOpacity
               style={styles.restartBtn}
               onPress={() => useUpdateStore.getState().applyUpdate()}
+              accessibilityRole="button"
             >
-              <AppText style={styles.restartBtnText}>↻ Mulai Ulang Sekarang</AppText>
+              <Ionicons name="refresh" size={16} color={colors.info} />
+              <AppText style={styles.restartBtnText}>Mulai Ulang Sekarang</AppText>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity
               style={[styles.checkBtn, (isChecking || isDownloading) && styles.btnDisabled]}
               onPress={handleCheckUpdate}
               disabled={isChecking || isDownloading}
+              accessibilityRole="button"
             >
               {isChecking || isDownloading ? (
                 <View style={styles.checkBtnLoading}>
@@ -409,8 +453,9 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               value={biometricLock && biometricsAvailable}
               onValueChange={handleToggleBiometricLock}
               disabled={!biometricsAvailable}
-              trackColor={{ true: '#7DD3FC', false: '#1E293B' }}
-              thumbColor="#F9FAFB"
+              trackColor={{ true: colors.info, false: colors.border }}
+              thumbColor={colors.text}
+              accessibilityLabel="Kunci biometrik"
             />
           </View>
         </View>
@@ -419,32 +464,29 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         <AppText style={styles.sectionTitle}>Data &amp; Backup</AppText>
         <View style={styles.card}>
           <AppText style={styles.subHint}>
-            Semua data tersimpan offline di HP ini. Ekspor rutin ke file backup
-            menyelamatkan riwayatmu saat ganti HP atau uninstall. Impor dilakukan
-            dengan menyalin isi file backup lalu tap tombol impor.
+            Semua data (riwayat, grup patungan, rekening, koreksi OCR) tersimpan
+            offline di HP ini. Ekspor rutin ke file backup menyelamatkan datamu saat
+            ganti HP atau uninstall. Impor dilakukan dengan menyalin isi file backup
+            lalu tap tombol impor. Foto QRIS &amp; bukti transfer tidak ikut terbawa.
           </AppText>
-          <TouchableOpacity style={styles.checkBtn} onPress={handleExport}>
+          <TouchableOpacity style={styles.checkBtn} onPress={handleExport} accessibilityRole="button">
             <AppText style={styles.checkBtnText}>Ekspor Data (.json)</AppText>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.restartBtn} onPress={handleImport}>
+          <TouchableOpacity style={styles.restartBtn} onPress={handleImport} accessibilityRole="button">
             <AppText style={styles.restartBtnText}>Impor dari Clipboard</AppText>
           </TouchableOpacity>
         </View>
       </ScrollView>
+      </KeyboardAvoidingView>
 
-      <CyberModal
-        visible={modalVisible}
-        title={modalTitle}
-        message={modalMsg}
-        buttons={[{ text: 'OK', onPress: () => setModalVisible(false) }]}
-        onClose={() => setModalVisible(false)}
-      />
+      {cyberAlertModal}
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   scroll: { padding: 16, paddingBottom: 40 },
   card: {
     backgroundColor: colors.surface,
@@ -476,15 +518,15 @@ const styles = StyleSheet.create({
   },
   typeText: { fontSize: 12, fontWeight: '700', color: colors.textSubtle },
   typeTextActive: { color: colors.accent },
-  fieldLabel: { fontSize: 11, fontWeight: '700', color: colors.textMuted, marginTop: 10, marginBottom: 6, textTransform: 'uppercase' },
+  fieldLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginTop: 10, marginBottom: 6 },
   input: {
-    fontFamily: 'IBMPlexSans_400Regular',
+    fontFamily: fontFamilies.regular,
     backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    minHeight: 44,
     fontSize: 13,
     color: colors.text,
   },
@@ -496,13 +538,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 20,
     alignItems: 'center',
-    backgroundColor: 'rgba(212, 160, 23, 0.06)',
+    gap: 6,
+    backgroundColor: colors.accentSoft,
   },
-  uploadIcon: { fontSize: 24, marginBottom: 6 },
   uploadText: { fontSize: 12, color: colors.accent, fontWeight: '700' },
   qrisPreviewWrap: { alignItems: 'center' },
-  qrisImagePreview: { width: 140, height: 140, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, backgroundColor: '#FFF' },
-  qrisChangeBtn: { marginTop: 8, paddingVertical: 4 },
+  qrisImagePreview: { width: 140, height: 140, borderRadius: 8, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.text },
+  qrisChangeBtn: { marginTop: 8, minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 },
   qrisChangeText: { color: colors.info, fontSize: 11, fontWeight: '700' },
   btnSave: {
     backgroundColor: colors.accent,
@@ -549,20 +591,22 @@ const styles = StyleSheet.create({
   paymentHolder: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
   qrisThumbSmall: { width: 60, height: 60, borderRadius: 6, marginTop: 6, borderWidth: 1, borderColor: colors.line },
   deleteBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
     backgroundColor: colors.dangerSoft,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.danger,
   },
-  deleteBtnText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
+  deleteBtnText: { color: colors.danger, fontSize: 12, fontWeight: '700' },
   updateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   updateTextWrap: { flex: 1 },
   updateLabel: { fontSize: 13, fontWeight: '800', color: colors.text, marginBottom: 4 },
   checkBtn: {
     backgroundColor: colors.info,
-    paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 10,
     alignItems: 'center',
     marginTop: 14,
@@ -570,16 +614,19 @@ const styles = StyleSheet.create({
   checkBtnLoading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkBtnText: { color: colors.bg, fontSize: 13, fontWeight: '800', letterSpacing: 0.2 },
   restartBtn: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
     backgroundColor: colors.infoSoft,
     borderWidth: 1,
     borderColor: colors.info,
-    paddingVertical: 12,
+    minHeight: 44,
     borderRadius: 10,
     alignItems: 'center',
     marginTop: 14,
   },
   restartBtnText: { color: colors.info, fontSize: 13, fontWeight: '800', letterSpacing: 0.2 },
   updateStatus: { color: colors.textMuted, fontSize: 11, marginTop: 10, lineHeight: 16 },
-  versionInfo: { color: '#8FA0BC', fontSize: 10, marginTop: 10, letterSpacing: 0.3 },
+  versionInfo: { color: colors.textSubtle, fontSize: 10, marginTop: 10, letterSpacing: 0.3 },
   btnDisabled: { opacity: 0.6 },
 });

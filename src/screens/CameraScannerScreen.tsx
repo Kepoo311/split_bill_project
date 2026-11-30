@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
@@ -11,7 +12,9 @@ import { Ionicons } from '@expo/vector-icons';
 type Props = NativeStackScreenProps<RootStackParamList, 'CameraScanner'>;
 
 export const CameraScannerScreen: React.FC<Props> = ({ navigation }) => {
+  const insets = useSafeAreaInsets();
   const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [torch, setTorch] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [isCapturing, setIsCapturing] = useState(false);
   const cameraRef = useRef<CameraView>(null);
@@ -20,7 +23,7 @@ export const CameraScannerScreen: React.FC<Props> = ({ navigation }) => {
   if (!permission) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#00F0FF" />
+        <ActivityIndicator size="large" color={colors.accent} />
         <AppText style={styles.loadingText}>Memuat kamera...</AppText>
       </View>
     );
@@ -34,12 +37,19 @@ export const CameraScannerScreen: React.FC<Props> = ({ navigation }) => {
           <AppText style={styles.permissionText}>
             Untuk scan struk, aplikasi memerlukan izin akses kamera.
           </AppText>
-          <TouchableOpacity style={styles.grantButton} onPress={requestPermission}>
+          <TouchableOpacity
+            style={styles.grantButton}
+            onPress={requestPermission}
+            accessibilityRole="button"
+            accessibilityLabel="Berikan izin kamera"
+          >
             <AppText style={styles.grantButtonText}>Berikan Izin</AppText>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.cancelButton}
             onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Batal"
           >
             <AppText style={styles.cancelButtonText}>Batal</AppText>
           </TouchableOpacity>
@@ -72,52 +82,81 @@ export const CameraScannerScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const toggleCameraFacing = () => {
-    setFacing((current) => (current === 'back' ? 'front' : 'back'));
+    setFacing((current) => {
+      const next = current === 'back' ? 'front' : 'back';
+      if (next === 'front') setTorch(false);
+      return next;
+    });
   };
 
   return (
     <View style={styles.container}>
-      <CameraView ref={cameraRef} style={styles.camera} facing={facing}>
-        {/* Top HUD Header */}
-        <View style={styles.topHUD}>
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        facing={facing}
+        enableTorch={torch && facing === 'back'}
+      />
+
+      {/* HUD sebagai sibling overlay (tidak nested di dalam CameraView) */}
+      <View style={styles.overlay} pointerEvents="box-none">
+        <View style={[styles.topHUD, { paddingTop: Math.max(insets.top + 12, 24) }]}>
           <TouchableOpacity
             style={styles.closeButton}
             onPress={() => navigation.goBack()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Tutup kamera"
           >
             <AppText style={styles.closeButtonText}>Tutup</AppText>
           </TouchableOpacity>
           <View style={styles.statusBadge}>
             <AppText style={styles.statusBadgeText}>Mode Scan</AppText>
           </View>
-          <TouchableOpacity style={styles.flipButton} onPress={toggleCameraFacing}>
-            <Ionicons name="camera-reverse-outline" size={20} color={colors.text} />
-          </TouchableOpacity>
+          <View style={styles.topRightActions}>
+            {facing === 'back' && (
+              <TouchableOpacity
+                style={[styles.iconButton, torch && styles.iconButtonActive]}
+                onPress={() => setTorch((t) => !t)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={torch ? 'Matikan lampu kilat' : 'Nyalakan lampu kilat'}
+                accessibilityState={{ selected: torch }}
+              >
+                <Ionicons
+                  name={torch ? 'flash' : 'flash-off-outline'}
+                  size={20}
+                  color={torch ? colors.ink : colors.text}
+                />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={styles.iconButton}
+              onPress={toggleCameraFacing}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Balik kamera"
+            >
+              <Ionicons name="camera-reverse-outline" size={20} color={colors.text} />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Futuristic Scan Frame Guide */}
-        <View style={styles.scanFrameContainer}>
+        <View style={styles.scanFrameContainer} pointerEvents="none">
           <View style={styles.scanFrame}>
-            {/* Corner brackets */}
             <View style={[styles.corner, styles.cornerTopLeft]} />
             <View style={[styles.corner, styles.cornerTopRight]} />
             <View style={[styles.corner, styles.cornerBottomLeft]} />
             <View style={[styles.corner, styles.cornerBottomRight]} />
 
-            {/* Center guide text */}
             <View style={styles.centerGuide}>
               <AppText style={styles.guideText}>Posisikan Struk</AppText>
               <AppText style={styles.guideSubtext}>di dalam bingkai</AppText>
             </View>
           </View>
-
-          {/* Scan line animation placeholder */}
-          <View style={styles.scanLineContainer}>
-            <View style={styles.scanLine} />
-          </View>
         </View>
 
-        {/* Bottom Control Panel */}
-        <View style={styles.bottomPanel}>
+        <View style={[styles.bottomPanel, { paddingBottom: Math.max(insets.bottom + 20, 32) }]}>
           <View style={styles.instructionBox}>
             <AppText style={styles.instructionText}>
               Pastikan pencahayaan cukup dan struk dalam fokus
@@ -128,25 +167,29 @@ export const CameraScannerScreen: React.FC<Props> = ({ navigation }) => {
             style={[styles.captureButton, isCapturing && styles.captureButtonDisabled]}
             onPress={handleCapture}
             disabled={isCapturing}
+            accessibilityRole="button"
+            accessibilityLabel="Ambil foto struk"
+            accessibilityState={{ disabled: isCapturing, busy: isCapturing }}
           >
             {isCapturing ? (
-              <ActivityIndicator size="large" color="#0A0A0F" />
+              <ActivityIndicator size="large" color={colors.ink} />
             ) : (
               <View style={styles.captureButtonInner}>
-                <AppText style={styles.captureButtonText}>SCAN</AppText>
+                <AppText style={styles.captureButtonText}>Scan</AppText>
               </View>
             )}
           </TouchableOpacity>
         </View>
-      </CameraView>
+      </View>
+
       {cyberAlertModal}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  camera: { flex: 1 },
+  container: { flex: 1, backgroundColor: colors.bgAlt },
+  overlay: { flex: 1 },
   loadingContainer: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -172,9 +215,9 @@ const styles = StyleSheet.create({
   },
   permissionTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.accent,
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
     marginBottom: 12,
   },
   permissionText: {
@@ -186,57 +229,57 @@ const styles = StyleSheet.create({
   },
   grantButton: {
     backgroundColor: colors.accent,
-    paddingVertical: 12,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 32,
     borderRadius: 10,
     marginBottom: 10,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    elevation: 5,
   },
-  grantButtonText: { color: colors.ink, fontSize: 14, fontWeight: '800', letterSpacing: 0.2 },
-  cancelButton: { paddingVertical: 10 },
+  grantButtonText: { color: colors.ink, fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
+  cancelButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   cancelButtonText: { color: colors.textDim, fontSize: 13, fontWeight: '600' },
   topHUD: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingTop: 50,
     paddingBottom: 16,
     backgroundColor: 'rgba(11, 17, 32, 0.72)',
   },
   closeButton: {
     backgroundColor: colors.dangerSoft,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.5)',
+    borderColor: colors.danger,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    minHeight: 36,
+    justifyContent: 'center',
     borderRadius: 8,
   },
-  closeButtonText: { color: colors.danger, fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
+  closeButtonText: { color: colors.danger, fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
   statusBadge: {
     backgroundColor: colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(212, 160, 23, 0.5)',
+    borderColor: colors.accentBorder,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  statusBadgeText: { color: colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
-  flipButton: {
+  statusBadgeText: { color: colors.accent, fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
+  topRightActions: { flexDirection: 'row', gap: 8 },
+  iconButton: {
     backgroundColor: colors.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(212, 160, 23, 0.5)',
+    borderColor: colors.accentBorder,
     width: 40,
     height: 40,
     borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  flipButtonText: { fontSize: 20 },
+  iconButtonActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
   scanFrameContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -273,8 +316,8 @@ const styles = StyleSheet.create({
   guideText: {
     color: colors.accent,
     fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.3,
+    fontWeight: '700',
+    letterSpacing: 0.2,
     textAlign: 'center',
   },
   guideSubtext: {
@@ -283,25 +326,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 4,
   },
-  scanLineContainer: {
-    position: 'absolute',
-    width: '100%',
-    height: 2,
-    top: '50%',
-    opacity: 0.7,
-  },
-  scanLine: {
-    width: '100%',
-    height: 2,
-    backgroundColor: colors.accent,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-  },
   bottomPanel: {
     paddingHorizontal: 20,
-    paddingBottom: 40,
+    paddingTop: 16,
     backgroundColor: 'rgba(11, 17, 32, 0.72)',
     alignItems: 'center',
   },
@@ -321,37 +348,31 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   captureButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 78,
+    height: 78,
+    borderRadius: 39,
     backgroundColor: colors.accent,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 4,
     borderColor: colors.accentBorder,
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 20,
-    elevation: 10,
   },
   captureButtonDisabled: {
     backgroundColor: colors.line,
     borderColor: colors.border,
-    shadowOpacity: 0,
   },
   captureButtonInner: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: 'rgba(11, 17, 32, 0.92)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   captureButtonText: {
     color: colors.accent,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.3,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

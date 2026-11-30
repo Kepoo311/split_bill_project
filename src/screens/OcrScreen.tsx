@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, FlatList, TextInput, TouchableOpacity, Pressable, StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { parseReceiptText, detectReceiptExtras } from '../utils/ocrParser';
 import { processReceiptOCR } from '../utils/ocrProcessor';
@@ -51,7 +51,8 @@ function OcrItemRow({ item, onUpdate, onDelete }: OcrItemRowProps) {
       <TouchableOpacity
         style={styles.deleteButton}
         onPress={() => onDelete(item.id)}
-        accessibilityLabel={`Hapus item ${item.nama_item}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Hapus item ${item.nama_item || 'kosong'}`}
         hitSlop={6}
       >
         <Ionicons name="close" size={14} color={colors.danger} />
@@ -155,13 +156,14 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
         setDetectedDiscount(`${extras.discount}`);
       }
       
-      // Jika parsing kosong, buat 1 item default agar user bisa langsung isi
+      // Jika parsing kosong, buat 1 baris kosong (bukan dummy Rp 10.000) agar
+      // tidak tidak sengaja ikut terhitung bila user lupa mengeditnya.
       if (finalItems.length === 0) {
         setItems([
           {
             id: generateId(),
-            nama_item: 'Menu 1',
-            harga: 10000,
+            nama_item: '',
+            harga: 0,
             assignedTo: [],
           },
         ]);
@@ -173,8 +175,8 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
       setItems([
         {
           id: generateId(),
-          nama_item: 'Menu 1',
-          harga: 10000,
+          nama_item: '',
+          harga: 0,
           assignedTo: [],
         },
       ]);
@@ -221,35 +223,37 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
     setItemsModified(true);
     const newItem: BillItem = {
       id: generateId(),
-      nama_item: 'Menu Baru',
-      harga: 10000,
+      nama_item: '',
+      harga: 0,
       assignedTo: [],
     };
     setItems((prev) => [...prev, newItem]);
   };
 
+  const validItems = items.filter((it) => it.nama_item.trim() && it.harga > 0);
+
   const handleProceed = async () => {
-    if (items.length === 0) {
-      showCyberAlert('Perhatian', 'Harap isi minimal 1 item belanja.');
+    if (validItems.length === 0) {
+      showCyberAlert('Perhatian', 'Harap isi minimal 1 item beserta harganya.');
       return;
     }
 
     // Jika user melakukan modifikasi/koreksi pada hasil OCR, simpan sebagai data pembelajaran
     if (itemsModified && ocrRawText) {
       try {
-        await saveLearningData(ocrRawText, items);
+        await saveLearningData(ocrRawText, validItems);
       } catch (e) {
         console.warn('Gagal menyimpan learning data, lanjut navigasi:', e);
       }
     }
 
     navigation.navigate('Split', {
-      items,
-          initialTax: detectedTax ? parseFloat(detectedTax) : 0,
-          initialTaxType: detectedTaxMode,
-          initialService: detectedService ? parseFloat(detectedService) : 0,
-          initialDiscount: detectedDiscount ? parseFloat(detectedDiscount) : 0,
-        });
+      items: validItems,
+      initialTax: detectedTax ? parseFloat(detectedTax) : 0,
+      initialTaxType: detectedTaxMode,
+      initialService: detectedService ? parseFloat(detectedService) : 0,
+      initialDiscount: detectedDiscount ? parseFloat(detectedDiscount) : 0,
+    });
   };
 
   const handleShowRawText = () => {
@@ -270,16 +274,25 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
       <TopBar
         title="Daftar Menu"
         onBack={() => navigation.goBack()}
-        backLabel="← Foto Ulang"
+        backLabel="Foto Ulang"
         right={
           <View style={{ flexDirection: 'row', gap: 6 }}>
             <TouchableOpacity
               onPress={handleShowRawText}
               style={[styles.addButton, { backgroundColor: 'rgba(148, 163, 184, 0.2)' }]}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Lihat teks OCR mentah"
             >
               <AppText style={styles.addButtonText}>Teks</AppText>
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleAddItem} style={styles.addButton}>
+            <TouchableOpacity
+              onPress={handleAddItem}
+              style={styles.addButton}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel="Tambah item baru"
+            >
               <AppText style={styles.addButtonText}>+ Item</AppText>
             </TouchableOpacity>
           </View>
@@ -296,7 +309,7 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
         />
         <View style={styles.previewTextWrapper}>
           <AppText style={styles.statusLabel}>
-            {`${items.length} item siap dibagikan`}
+            {`${validItems.length} item siap dibagikan`}
           </AppText>
           <AppText style={styles.hintLabel}>Koreksi atau tambah menu secara langsung</AppText>
         </View>
@@ -321,52 +334,63 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
             ) : null}
             {detectedService && (
               <View style={styles.detectedBadge}>
-                <AppText style={styles.detectedBadgeText}>Service: Rp {detectedService}</AppText>
+                <AppText style={styles.detectedBadgeText}>
+                  Service: Rp {formatNumber(parseInt(detectedService, 10) || 0)}
+                </AppText>
               </View>
             )}
             {detectedDiscount && (
               <View style={styles.detectedBadge}>
-                <AppText style={styles.detectedBadgeText}>Diskon: Rp {detectedDiscount}</AppText>
+                <AppText style={styles.detectedBadgeText}>
+                  Diskon: Rp {formatNumber(parseInt(detectedDiscount, 10) || 0)}
+                </AppText>
               </View>
             )}
           </View>
         </View>
       )}
 
-      {loading ? (
-        <View style={styles.loadingWrapper}>
-          <ActivityIndicator size="large" color="#007AFF" />
-          <AppText style={styles.loadingText}>Memproses OCR Offline...</AppText>
-        </View>
-      ) : (
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {loading ? (
+          <View style={styles.loadingWrapper}>
+            <ActivityIndicator size="large" color={colors.accent} />
+            <AppText style={styles.loadingText}>Memproses OCR Offline...</AppText>
+          </View>
+        ) : (
           <FlatList
-          data={items}
-          keyExtractor={(it) => it.id}
-          contentContainerStyle={styles.listContainer}
-          renderItem={({ item }) => (
-            <OcrItemRowMemo
-              item={item}
-              onUpdate={handleUpdateItem}
-              onDelete={handleDeleteItem}
-            />
-          )}
-        />
-      )}
+            data={items}
+            keyExtractor={(it) => it.id}
+            contentContainerStyle={styles.listContainer}
+            keyboardShouldPersistTaps="handled"
+            renderItem={({ item }) => (
+              <OcrItemRowMemo
+                item={item}
+                onUpdate={handleUpdateItem}
+                onDelete={handleDeleteItem}
+              />
+            )}
+          />
+        )}
 
-      <View style={styles.footer}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.confirmButton,
-            (loading || items.length === 0) && styles.disabledButton,
-            pressed && !(loading || items.length === 0) && styles.buttonPressed,
-          ]}
-          onPress={handleProceed}
-          disabled={loading || items.length === 0}
-          accessibilityRole="button"
-        >
-          <AppText style={styles.confirmButtonText}>Lanjut ke Bagi Tagihan →</AppText>
-        </Pressable>
-      </View>
+        <View style={styles.footer}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.confirmButton,
+              (loading || validItems.length === 0) && styles.disabledButton,
+              pressed && !(loading || validItems.length === 0) && styles.buttonPressed,
+            ]}
+            onPress={handleProceed}
+            disabled={loading || validItems.length === 0}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: loading || validItems.length === 0 }}
+          >
+            <AppText style={styles.confirmButtonText}>Lanjut ke Bagi Tagihan →</AppText>
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
       {cyberAlertModal}
     </SafeAreaView>
   );
@@ -374,10 +398,12 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  addButton: { 
-    paddingVertical: 4, 
-    paddingHorizontal: 8, 
-    backgroundColor: colors.accentSoft, 
+  flex: { flex: 1 },
+  addButton: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    backgroundColor: colors.accentSoft,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.accent,
@@ -442,17 +468,16 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     padding: 4,
   },
-  deleteButton: { 
-    marginLeft: 12, 
+  deleteButton: {
+    marginLeft: 12,
     padding: 6,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: colors.dangerSoft,
     borderRadius: 6,
   },
-  deleteButtonText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
-  footer: { 
-    padding: 16, 
-    backgroundColor: colors.surface, 
-    borderTopWidth: 1, 
+  footer: {
+    padding: 16,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
     borderTopColor: colors.border,
   },
   confirmButton: {
@@ -462,17 +487,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   buttonPressed: { opacity: 0.75, transform: [{ scale: 0.99 }] },
-  disabledButton: { backgroundColor: '#1E3A47', shadowOpacity: 0 },
-  confirmButtonText: { 
-    color: colors.ink, 
-    fontSize: 15, 
+  disabledButton: { backgroundColor: colors.border },
+  confirmButtonText: {
+    color: colors.ink,
+    fontSize: 15,
     fontWeight: '800',
     letterSpacing: 0.3,
   },
   detectedExtrasCard: {
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.bg,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
@@ -497,7 +522,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   detectedBadgeText: {
-    color: '#F8FAFC',
+    color: colors.text,
     fontSize: 11,
     fontWeight: '700',
   },

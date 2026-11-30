@@ -59,12 +59,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 32,
   },
-  icon: { fontSize: 40, marginBottom: 16 },
   title: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: colors.text,
     letterSpacing: 0.2,
+    marginTop: 14,
     marginBottom: 8,
   },
   message: {

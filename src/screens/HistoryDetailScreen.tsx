@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, TextInput, TouchableOpacity, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
@@ -12,6 +12,7 @@ import { colors } from '../theme';
 import { mergeGroupMembers } from '../utils/groupBalance';
 import { formatRupiah, formatDateLong } from '../utils/format';
 import { AppText } from '../components/AppText';
+import { Ionicons } from '@expo/vector-icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HistoryDetail'>;
 
@@ -156,7 +157,11 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
         }
       />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Main Header Card */}
         <View style={styles.mainCard}>
           <View style={styles.tagRow}>
@@ -165,7 +170,7 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
             <View style={[styles.statusBadge, isAllPaid ? styles.paidBadge : styles.unpaidBadge]}>
               <AppText style={[styles.statusBadgeText, isAllPaid ? styles.paidBadgeText : styles.unpaidBadgeText]}>
-                {isAllPaid ? '✓ SEMUA LUNAS' : `${paidCount}/${totalMembers} TERBAYAR`}
+                {isAllPaid ? 'Semua lunas' : `${paidCount}/${totalMembers} terbayar`}
               </AppText>
             </View>
           </View>
@@ -177,18 +182,28 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                 value={titleDraft}
                 onChangeText={setTitleDraft}
                 placeholder="Nama transaksi, mis. Makan Tim Futsal"
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={colors.textDim}
                 maxLength={60}
                 autoFocus
                 returnKeyType="done"
                 onSubmitEditing={handleSaveTitle}
+                accessibilityLabel="Edit nama transaksi"
               />
-              <Pressable style={styles.titleSaveBtn} onPress={handleSaveTitle}>
+              <Pressable
+                style={styles.titleSaveBtn}
+                onPress={handleSaveTitle}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Simpan nama transaksi"
+              >
                 <AppText style={styles.titleSaveText}>Simpan</AppText>
               </Pressable>
               <Pressable
                 style={styles.titleCancelBtn}
                 onPress={() => setIsEditingTitle(false)}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Batal ubah nama"
               >
                 <AppText style={styles.titleCancelText}>Batal</AppText>
               </Pressable>
@@ -198,8 +213,14 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
               <AppText style={styles.billTitle} numberOfLines={2}>
                 {currentBill.title}
               </AppText>
-              <Pressable style={styles.titleEditBtn} onPress={handleStartEditTitle} hitSlop={8}>
-                <AppText style={styles.titleEditIcon}>✏️</AppText>
+              <Pressable
+                style={styles.titleEditBtn}
+                onPress={handleStartEditTitle}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Ubah nama transaksi"
+              >
+                <Ionicons name="pencil-outline" size={16} color={colors.accent} />
               </Pressable>
             </View>
           )}
@@ -301,7 +322,7 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                   {formatRupiah(res.totalBayar)}
                 </AppText>
                 <AppText style={[styles.payStatusText, isPaid ? styles.textPaid : styles.textPending]}>
-                  {isPaid ? 'LUNAS' : 'BELUM BAYAR'}
+                  {isPaid ? 'Lunas' : 'Belum bayar'}
                 </AppText>
               </View>
             </TouchableOpacity>
@@ -344,6 +365,7 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+      </KeyboardAvoidingView>
       {/* Pilih grup tujuan */}
       <CyberModal
         visible={showGroupPicker}
@@ -387,7 +409,7 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       {/* Pilih siapa yang nalangin struk ini */}
       <CyberModal
         visible={payerGroup !== null}
-        title="SIAPA YANG NALANGIN?"
+        title="Siapa yang nalangin?"
         message={`Untuk "${currentBill.title}" — menentukan siapa yang berhak menerima uang di grup ${payerGroup?.name ?? ''}.`}
         onClose={() => setPayerGroupId(null)}
         buttons={[{ text: 'Batal', style: 'cancel' }]}
@@ -418,6 +440,7 @@ export const HistoryDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   deleteTopText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
   scroll: { padding: 16 },
   mainCard: {
@@ -636,7 +659,7 @@ const styles = StyleSheet.create({
   },
   checkmark: { color: colors.ink, fontSize: 16, fontWeight: '900' },
   memberName: { fontSize: 15, fontWeight: '800', color: colors.text },
-  memberNamePaid: { color: '#CBD5E1' },
+  memberNamePaid: { color: colors.textMuted },
   memberShareDetail: { fontSize: 11, color: colors.textDim, marginTop: 2 },
   memberRight: { alignItems: 'flex-end', marginLeft: 8 },
   memberAmount: { fontSize: 15, fontWeight: '900', color: colors.accent },

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
+import { View, TextInput, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BillItem, Member, RootStackParamList } from '../types';
 import { calculateSplit } from '../utils/calculateSplit';
 import { generateId } from '../utils/ids';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCyberAlert } from '../hooks/useCyberAlert';
+import { TopBar } from '../components/TopBar';
 import { colors } from '../theme';
 import { formatRupiah } from '../utils/format';
 import { AppText } from '../components/AppText';
@@ -136,15 +137,13 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <AppText style={styles.backButtonText}>← Kembali</AppText>
-        </TouchableOpacity>
-        <AppText style={styles.screenTitle}>Bagi & Tugaskan</AppText>
-        <View style={{ width: 60 }} />
-      </View>
+      <TopBar title="Bagi & Tugaskan" onBack={() => navigation.goBack()} />
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Tambah Anggota */}
         <View style={styles.card}>
           <AppText style={styles.sectionHeader}>Daftar Teman Patungan</AppText>
@@ -152,11 +151,19 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
             <TextInput
               style={[styles.input, { flex: 1 }]}
               placeholder="Ketik nama teman..."
-              placeholderTextColor="#6B7280"
+              placeholderTextColor={colors.textDim}
               value={newMemberName}
               onChangeText={setNewMemberName}
+              returnKeyType="done"
+              onSubmitEditing={addMember}
+              accessibilityLabel="Nama teman baru"
             />
-            <TouchableOpacity style={styles.buttonAdd} onPress={addMember}>
+            <TouchableOpacity
+              style={styles.buttonAdd}
+              onPress={addMember}
+              accessibilityRole="button"
+              accessibilityLabel="Tambah teman"
+            >
               <AppText style={styles.buttonAddText}>Tambah</AppText>
             </TouchableOpacity>
           </View>
@@ -166,8 +173,13 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
               <View key={m.id} style={styles.chipMember}>
                 <AppText style={styles.chipMemberText}>{m.name}</AppText>
                 {members.length > 1 && (
-                  <TouchableOpacity onPress={() => removeMember(m.id)}>
-                    <Ionicons name="close" size={13} color={colors.danger} />
+                  <TouchableOpacity
+                    onPress={() => removeMember(m.id)}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Hapus ${m.name}`}
+                  >
+                    <Ionicons name="close" size={14} color={colors.danger} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -206,7 +218,11 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                     <TouchableOpacity
                       key={m.id}
                       onPress={() => toggleAssign(item.id, m.id)}
+                      hitSlop={4}
                       style={[styles.chipSelectable, isSelected && styles.chipActive]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: !!isSelected }}
+                      accessibilityLabel={`${m.name} untuk ${item.nama_item}`}
                     >
                       <AppText
                         style={[
@@ -235,6 +251,9 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                 <TouchableOpacity
                   style={[styles.taxModeBtn, taxMode === 'nominal' && styles.taxModeBtnActive]}
                   onPress={() => setTaxMode('nominal')}
+                  hitSlop={6}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: taxMode === 'nominal' }}
                 >
                   <AppText style={[styles.taxModeBtnText, taxMode === 'nominal' && styles.taxModeBtnTextActive]}>
                     Rp (Nominal)
@@ -243,6 +262,9 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                 <TouchableOpacity
                   style={[styles.taxModeBtn, taxMode === 'percent' && styles.taxModeBtnActive]}
                   onPress={() => setTaxMode('percent')}
+                  hitSlop={6}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: taxMode === 'percent' }}
                 >
                   <AppText style={[styles.taxModeBtnText, taxMode === 'percent' && styles.taxModeBtnTextActive]}>
                     % (Persen)
@@ -258,7 +280,8 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                 value={taxValue}
                 onChangeText={setTaxValue}
                 placeholder="0"
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={colors.textDim}
+                accessibilityLabel="Nominal atau persen pajak"
               />
               {taxMode === 'percent' && <AppText style={styles.inputUnit}>%</AppText>}
             </View>
@@ -277,7 +300,8 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                 value={serviceCharge}
                 onChangeText={setServiceCharge}
                 placeholder="0"
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={colors.textDim}
+                accessibilityLabel="Biaya layanan"
               />
             </View>
           </View>
@@ -295,16 +319,22 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
                 value={discountAmount}
                 onChangeText={setDiscountAmount}
                 placeholder="0"
-                placeholderTextColor="#6B7280"
+                placeholderTextColor={colors.textDim}
+                accessibilityLabel="Diskon"
               />
             </View>
           </View>
         </View>
 
-        <TouchableOpacity style={styles.buttonPrimary} onPress={handleProceed}>
+        <TouchableOpacity
+          style={styles.buttonPrimary}
+          onPress={handleProceed}
+          accessibilityRole="button"
+        >
           <AppText style={styles.buttonPrimaryText}>Lihat Hasil Ringkasan →</AppText>
         </TouchableOpacity>
       </ScrollView>
+      </KeyboardAvoidingView>
       {cyberAlertModal}
     </SafeAreaView>
   );
@@ -312,19 +342,7 @@ export const SplitScreen: React.FC<Props> = ({ navigation, route }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  backButton: { padding: 4 },
-  backButtonText: { color: colors.accent, fontSize: 14, fontWeight: '700', letterSpacing: 0.2 },
-  screenTitle: { fontSize: 16, fontWeight: '800', color: colors.text, letterSpacing: 0.3 },
+  flex: { flex: 1 },
   scroll: { padding: 16 },
   card: { 
     backgroundColor: colors.surface, 
@@ -453,12 +471,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   taxModeBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 4,
   },
   taxModeBtnActive: {
-    backgroundColor: 'rgba(0, 240, 255, 0.2)',
+    backgroundColor: colors.accentSoft,
   },
   taxModeBtnText: {
     fontSize: 10,

@@ -1,21 +1,26 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BillHistory, LearningData, BillItem, PaymentMethod } from '../types';
+import { BillHistory, LearningData, BillItem, PaymentMethod, BillGroup } from '../types';
 import { generateId } from '../utils/ids';
+import { deleteLocalFile } from '../utils/localFiles';
+import { useGroupStore } from './groupStore';
 
 export interface ImportSummary {
   historyAdded: number;
   paymentsAdded: number;
   learningAdded: number;
+  groupsAdded: number;
 }
 
 export interface BackupPayload {
   app: 'split-bill-kepox';
-  schema: 1;
+  /** 1 = tanpa grup, 2 = + grup patungan */
+  schema: 1 | 2;
   exportedAt: string;
   history: BillHistory[];
   paymentMethods: PaymentMethod[];
   learningData: LearningData[];
+  groups?: BillGroup[];
 }
 
 interface BillState {
@@ -34,7 +39,7 @@ interface BillState {
   loadPaymentMethods: () => Promise<void>;
   savePaymentMethod: (method: Omit<PaymentMethod, 'id'>) => Promise<void>;
   deletePaymentMethod: (id: string) => Promise<void>;
-  exportData: () => string;
+  exportData: () => Promise<string>;
   importData: (raw: string) => Promise<ImportSummary>;
 }
 
@@ -58,6 +63,19 @@ const isValidBill = (entry: unknown): entry is BillHistory =>
   Array.isArray((entry as BillHistory).items) &&
   Array.isArray((entry as BillHistory).results) &&
   typeof (entry as BillHistory).grandTotal === 'number';
+
+/**
+ * Baca array JSON mentah dari storage. Melempar error bila storage gagal
+ * dibaca atau isinya rusak — dipakai jalur backup/impor yang tidak boleh
+ * diam-diam menganggap data kosong lalu menimpanya.
+ */
+const readStoredArray = async (key: string): Promise<unknown[]> => {
+  const raw = await AsyncStorage.getItem(key);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error(`Data lokal (${key}) berformat tak dikenal.`);
+  return parsed;
+};
 
 export const useBillStore = create<BillState>((set, get) => ({
   history: [],
@@ -188,19 +206,31 @@ export const useBillStore = create<BillState>((set, get) => ({
     if (!get().paymentMethodsLoaded) {
       await get().loadPaymentMethods();
     }
+    const removed = get().paymentMethods.find((m) => m.id === id);
     const updated = get().paymentMethods.filter((m) => m.id !== id);
     await AsyncStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(updated));
     set({ paymentMethods: updated });
+    await deleteLocalFile(removed?.qrisImageUri);
   },
 
-  exportData: () => {
+  exportData: async () => {
+    // Baca langsung dari storage: state store bisa belum dimuat di sesi ini
+    // (mis. learningData baru dimuat saat OCR jalan) — ekspor dari state
+    // kosong menghasilkan backup yang bolong.
+    const [history, paymentMethods, learningData, groups] = await Promise.all([
+      readStoredArray(STORAGE_KEY).then((a) => a.filter(isValidBill)),
+      readStoredArray(PAYMENT_METHODS_KEY) as Promise<PaymentMethod[]>,
+      readStoredArray(LEARNING_KEY) as Promise<LearningData[]>,
+      useGroupStore.getState().readStoredGroups(),
+    ]);
     const payload: BackupPayload = {
       app: 'split-bill-kepox',
-      schema: 1,
+      schema: 2,
       exportedAt: new Date().toISOString(),
-      history: get().history,
-      paymentMethods: get().paymentMethods,
-      learningData: get().learningData,
+      history,
+      paymentMethods,
+      learningData,
+      groups,
     };
     return JSON.stringify(payload, null, 2);
   },
@@ -241,9 +271,18 @@ export const useBillStore = create<BillState>((set, get) => ({
       isValidLearning,
     );
 
-    const existingBillIds = new Set(get().history.map((b) => b.id));
-    const existingPaymentIds = new Set(get().paymentMethods.map((p) => p.id));
-    const existingLearningIds = new Set(get().learningData.map((l) => l.id));
+    // Gabung dengan isi storage saat ini (bukan state store yang mungkin
+    // belum dimuat) — kalau tidak, impor bisa menimpa data lama dengan
+    // daftar yang hanya berisi data impor.
+    const [currentHistory, currentPayments, currentLearning] = await Promise.all([
+      readStoredArray(STORAGE_KEY).then((a) => a.filter(isValidBill)),
+      readStoredArray(PAYMENT_METHODS_KEY).then((a) => a.filter(isValidPayment)),
+      readStoredArray(LEARNING_KEY).then((a) => a.filter(isValidLearning)),
+    ]);
+
+    const existingBillIds = new Set(currentHistory.map((b) => b.id));
+    const existingPaymentIds = new Set(currentPayments.map((p) => p.id));
+    const existingLearningIds = new Set(currentLearning.map((l) => l.id));
 
     const newBills = incomingBills.filter((b) => !existingBillIds.has(b.id));
     const newPayments = cleanPayments.filter((p) => !existingPaymentIds.has(p.id));
@@ -251,9 +290,11 @@ export const useBillStore = create<BillState>((set, get) => ({
       .filter((l) => !existingLearningIds.has(l.id))
       .slice(0, MAX_LEARNING);
 
-    const mergedHistory = [...newBills, ...get().history].slice(0, MAX_HISTORY);
-    const mergedPayments = [...get().paymentMethods, ...newPayments];
-    const mergedLearning = [...newLearning, ...get().learningData].slice(0, MAX_LEARNING);
+    const mergedHistory = [...newBills, ...currentHistory]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, MAX_HISTORY);
+    const mergedPayments = [...currentPayments, ...newPayments];
+    const mergedLearning = [...newLearning, ...currentLearning].slice(0, MAX_LEARNING);
 
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(mergedHistory));
     await AsyncStorage.setItem(PAYMENT_METHODS_KEY, JSON.stringify(mergedPayments));
@@ -261,13 +302,20 @@ export const useBillStore = create<BillState>((set, get) => ({
     set({
       history: mergedHistory,
       paymentMethods: mergedPayments,
+      paymentMethodsLoaded: true,
       learningData: mergedLearning,
     });
+
+    // Backup schema 1 tidak punya grup.
+    const groupsAdded = Array.isArray(root.groups)
+      ? await useGroupStore.getState().importGroups(root.groups)
+      : 0;
 
     return {
       historyAdded: newBills.length,
       paymentsAdded: newPayments.length,
       learningAdded: newLearning.length,
+      groupsAdded,
     };
   },
 }));

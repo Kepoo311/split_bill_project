@@ -136,7 +136,7 @@ export const StatsScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.summaryCard}>
           <AppText style={styles.kpiLabel}>
-            {filter === 'today' ? 'HARI INI' : filter === 'week' ? '7 HARI TERAKHIR' : 'BULAN INI'}
+            {filter === 'today' ? 'Hari ini' : filter === 'week' ? '7 hari terakhir' : 'Bulan ini'}
           </AppText>
           <AppText style={styles.kpiValue}>{formatRupiah(range.total)}</AppText>
           <AppText style={styles.kpiMeta}>{range.count} tagihan</AppText>
@@ -149,7 +149,7 @@ export const StatsScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.card}>
           <AppText style={styles.cardTitle}>
-            {showDailyChart ? '7 HARI TERAKHIR — TAP BAR UNTUK DETAIL' : 'TREN 6 BULAN — TAP BAR UNTUK DETAIL'}
+            {showDailyChart ? '7 hari terakhir — tap bar untuk detail' : 'Tren 6 bulan — tap bar untuk detail'}
           </AppText>
           <View style={styles.chart}>
             {showDailyChart

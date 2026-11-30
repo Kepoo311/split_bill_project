@@ -371,11 +371,11 @@ export const GroupDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       {/* Aksi anggota: lunas + bukti opsional */}
       <CyberModal
         visible={activeMember !== null}
-        title={activeMember?.name.toUpperCase() ?? ''}
+        title={activeMember?.name ?? ''}
         message={
           activeSettlement
             ? 'Sudah ditandai lunas. Bukti transfer bisa dilihat atau diganti, atau batalkan statusnya.'
-            : 'Tandai lunas — lampirkan bukti transfer sifatnya OPSIONAL.'
+            : 'Tandai lunas — lampirkan bukti transfer sifatnya opsional.'
         }
         onClose={() => setActiveMemberId(null)}
         buttons={[
@@ -394,22 +394,22 @@ export const GroupDetailScreen: React.FC<Props> = ({ navigation, route }) => {
                 { text: 'Batalkan Lunas', style: 'destructive' as const, onPress: handleUnsettle },
               ]
             : [
-                { text: '✓ Lunas (tanpa bukti)', onPress: () => handleSettle(false) },
+                { text: 'Lunas (tanpa bukti)', onPress: () => handleSettle(false) },
                 { text: 'Lunas + Bukti TF', onPress: () => handleSettle(true) },
               ]),
           { text: 'Tutup', style: 'cancel' as const },
         ]}
       />
 
-      {/* Pilih struk dari riwayat */}
+      {/* Pilih struk dari riwayat (scrollable di dalam CyberModal) */}
       <CyberModal
         visible={showBillPicker}
         title="Tambah Struk"
-        message={candidateBills.length === 0 ? 'Semua struk riwayat sudah masuk grup ini.' : 'Pilih struk:'}
+        message={candidateBills.length === 0 ? 'Semua struk riwayat sudah masuk grup ini.' : `Pilih struk (${candidateBills.length} tersedia):`}
         onClose={() => setShowBillPicker(false)}
         buttons={[{ text: 'Tutup', style: 'cancel' }]}
       >
-        {candidateBills.slice(0, 10).map((b) => (
+        {candidateBills.map((b) => (
           <TouchableOpacity
             key={b.id}
             style={styles.pickerRow}
@@ -428,7 +428,7 @@ export const GroupDetailScreen: React.FC<Props> = ({ navigation, route }) => {
       {/* Pilih siapa yang nalangin */}
       <CyberModal
         visible={pickingBill !== null}
-        title="SIAPA YANG NALANGIN?"
+        title="Siapa yang nalangin?"
         message={`Untuk "${pickingBill?.title ?? ''}" — menentukan siapa yang berhak menerima uang.`}
         onClose={() => setPickingBill(null)}
         buttons={[{ text: 'Batal', style: 'cancel' }]}
@@ -473,7 +473,7 @@ export const GroupDetailScreen: React.FC<Props> = ({ navigation, route }) => {
 
       <CyberModal
         visible={showAlert}
-        title="GAGAL"
+        title="Gagal"
         message={alertMsg}
         onClose={() => setShowAlert(false)}
         buttons={[{ text: 'OK' }]}

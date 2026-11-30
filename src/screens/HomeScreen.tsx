@@ -10,6 +10,7 @@ import { BillHistory, RootStackParamList } from '../types';
 import { CyberModal } from '../components/CyberModal';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { AppText } from '../components/AppText';
+import { useCyberAlert } from '../hooks/useCyberAlert';
 import { filterHistory } from '../utils/historyFilter';
 import { colors } from '../theme';
 import { formatRupiah, formatDateShortTime } from '../utils/format';
@@ -37,6 +38,8 @@ function HistoryCardBase({ item, onPress }: HistoryCardProps) {
       style={styles.historyCard}
       activeOpacity={0.8}
       onPress={() => onPress(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`Detail tagihan ${item.title}, total ${formatRupiah(item.grandTotal)}`}
     >
       <View style={styles.cardAccentLine} />
       <View style={styles.historyCardTop}>
@@ -83,10 +86,18 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const updateAvailable = useUpdateStore((s) => s.updateAvailable);
   const updateDownloaded = useUpdateStore((s) => s.updateDownloaded);
   const [justCheckedOk, setJustCheckedOk] = useState(false);
+  const okTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { showCyberAlert, cyberAlertModal } = useCyberAlert();
 
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useEffect(() => {
+    return () => {
+      if (okTimerRef.current) clearTimeout(okTimerRef.current);
+    };
+  }, []);
 
   const openDetail = useCallback(
     (bill: BillHistory) => {
@@ -117,7 +128,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }
     if (result === 'uptodate') {
       setJustCheckedOk(true);
-      setTimeout(() => setJustCheckedOk(false), 2000);
+      if (okTimerRef.current) clearTimeout(okTimerRef.current);
+      okTimerRef.current = setTimeout(() => setJustCheckedOk(false), 2000);
     }
   }, []);
 
@@ -125,6 +137,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
+        showCyberAlert('Izin Ditolak', 'Izinkan akses galeri di pengaturan HP untuk memilih foto struk.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -138,7 +151,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         navigation.navigate('Ocr', { imageUri });
       }
     } catch {
-      // silent fail
+      showCyberAlert('Gagal Membuka Galeri', 'Foto struk tidak dapat dipilih. Coba lagi.');
     }
   };
 
@@ -179,6 +192,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               style={styles.updateBtn}
               onPress={handleUpdatePress}
               activeOpacity={0.7}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={
                 updateDownloaded
@@ -195,6 +209,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               style={styles.settingsBtn}
               onPress={() => navigation.navigate('Settings')}
               activeOpacity={0.7}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Buka pengaturan"
             >
@@ -208,6 +223,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         style={styles.scanButton}
         activeOpacity={0.85}
         onPress={showScanOptions}
+        accessibilityRole="button"
+        accessibilityLabel="Pindai struk baru"
       >
         <View style={styles.scanContent}>
           <Ionicons name="scan-outline" size={26} color={colors.accent} />
@@ -375,6 +392,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         ]}
         onClose={() => setShowSourceModal(false)}
       />
+      {cyberAlertModal}
     </SafeAreaView>
   );
 };

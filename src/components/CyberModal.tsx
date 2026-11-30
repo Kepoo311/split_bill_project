@@ -2,9 +2,11 @@ import React from 'react';
 import {
   Modal,
   View,
-  TouchableOpacity,
+  Pressable,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
-  TouchableWithoutFeedback,
 } from 'react-native';
 import { colors } from '../theme';
 import { AppText } from './AppText';
@@ -24,6 +26,13 @@ interface CyberModalProps {
   onClose?: () => void;
 }
 
+/**
+ * Dialog standar. Konten `children` dibungkus ScrollView ber-maxHeight agar
+ * daftar panjang (grup, anggota, struk) tidak meluber keluar layar, dan
+ * KeyboardAvoidingView agar input di dalam dialog tidak tertutup keyboard.
+ * Backdrop = Pressable sibling (bukan pembungkus) supaya gesture scroll di
+ * dalam kartu tidak direbut oleh handler tap backdrop.
+ */
 export const CyberModal: React.FC<CyberModalProps> = ({
   visible,
   title,
@@ -39,52 +48,68 @@ export const CyberModal: React.FC<CyberModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.backdrop}>
-          <TouchableWithoutFeedback>
-            <View style={styles.card}>
-              <AppText style={styles.title}>{title}</AppText>
-              {message ? <AppText style={styles.message}>{message}</AppText> : null}
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Tutup dialog"
+        />
+        <View style={styles.card}>
+          <AppText style={styles.title} accessibilityRole="header">{title}</AppText>
+          {message ? <AppText style={styles.message}>{message}</AppText> : null}
 
+          {children ? (
+            <ScrollView
+              style={styles.content}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               {children}
+            </ScrollView>
+          ) : null}
 
-              <View style={styles.buttonRow}>
-                {buttons.map((btn, idx) => {
-                  const isCancel = btn.style === 'cancel';
-                  const isDestructive = btn.style === 'destructive';
+          <View style={styles.buttonRow}>
+            {buttons.map((btn, idx) => {
+              const isCancel = btn.style === 'cancel';
+              const isDestructive = btn.style === 'destructive';
 
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={[
-                        styles.button,
-                        isCancel && styles.buttonCancel,
-                        isDestructive && styles.buttonDestructive,
-                        !isCancel && !isDestructive && styles.buttonPrimary,
-                      ]}
-                      onPress={() => {
-                        if (btn.onPress) btn.onPress();
-                        else if (onClose) onClose();
-                      }}
-                    >
-                      <AppText
-                        style={[
-                          styles.buttonText,
-                          isCancel && styles.buttonTextCancel,
-                          isDestructive && styles.buttonTextDestructive,
-                          !isCancel && !isDestructive && styles.buttonTextPrimary,
-                        ]}
-                      >
-                        {btn.text}
-                      </AppText>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
+              return (
+                <Pressable
+                  key={idx}
+                  style={({ pressed }) => [
+                    styles.button,
+                    isCancel && styles.buttonCancel,
+                    isDestructive && styles.buttonDestructive,
+                    !isCancel && !isDestructive && styles.buttonPrimary,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  onPress={() => {
+                    if (btn.onPress) btn.onPress();
+                    else if (onClose) onClose();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={btn.text}
+                >
+                  <AppText
+                    style={[
+                      styles.buttonText,
+                      isCancel && styles.buttonTextCancel,
+                      isDestructive && styles.buttonTextDestructive,
+                      !isCancel && !isDestructive && styles.buttonTextPrimary,
+                    ]}
+                  >
+                    {btn.text}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };
@@ -100,12 +125,13 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 360,
+    maxHeight: '85%',
     backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 20,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: '#000',
+    shadowColor: colors.bgAlt,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 16,
@@ -125,6 +151,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginBottom: 16,
   },
+  content: { flexGrow: 0, maxHeight: 360 },
   buttonRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -133,12 +160,15 @@ const styles = StyleSheet.create({
     marginTop: 16,
   },
   button: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 8,
     minWidth: 80,
     alignItems: 'center',
   },
+  buttonPressed: { opacity: 0.75 },
   buttonPrimary: {
     backgroundColor: colors.accent,
   },
