@@ -46,7 +46,6 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       const lastSeen = await AsyncStorage.getItem(LAST_SEEN_VERSION_KEY);
       const currentVersion = CHANGELOG[0].version;
       if (lastSeen !== currentVersion) {
-        await AsyncStorage.setItem(LAST_SEEN_VERSION_KEY, currentVersion);
         set({ changelogEntry: CHANGELOG[0] });
       }
     } catch {
@@ -54,7 +53,13 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     }
   },
 
-  dismissChangelog: () => set({ changelogEntry: null }),
+  dismissChangelog: () => {
+    const entry = get().changelogEntry;
+    set({ changelogEntry: null });
+    if (entry) {
+      AsyncStorage.setItem(LAST_SEEN_VERSION_KEY, entry.version).catch(() => {});
+    }
+  },
 
   loadPrefs: async () => {
     try {

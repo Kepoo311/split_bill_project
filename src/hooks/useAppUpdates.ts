@@ -18,7 +18,6 @@ export function useAppUpdates() {
   const dismissChangelog = useUpdateStore((s) => s.dismissChangelog);
 
   useEffect(() => {
-    useUpdateStore.getState().checkChangelog();
     const { loadPrefs, checkAndFetch } = useUpdateStore.getState();
     loadPrefs().then(() => {
       if (useUpdateStore.getState().autoUpdate) checkAndFetch();

@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    version: '1.2.1',
+    date: '2026-11-30',
+    items: [
+      'Backup & impor data kini menyertakan Grup Patungan (saldo, penalang, dan status pelunasan)',
+      'Kunci biometrik tidak lagi menghapus input/form yang belum disimpan saat pindah sebentar ke aplikasi lain',
+      'Kamera scan struk kini dilengkapi tombol lampu kilat (Flash/Torch) untuk tempat redup',
+      'Ringkasan tagihan kini bisa langsung diberi nama & kategori sebelum disimpan, serta mencegah simpan ganda',
+      'Perbaikan tampilan chip filter kategori di Beranda agar tidak terpotong di Android, plus modal daftar struk grup yang bisa di-scroll',
+      'Tampilan popup pembaruan (Changelog) kini serasi dark-mode dan muncul rapi setelah masuk Beranda',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-10-24',
     items: [

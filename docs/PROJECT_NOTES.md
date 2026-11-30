@@ -39,7 +39,7 @@ OTA (`eas update`) hanya mengirim **bundle JS**. Perubahan native TIDAK PERNAH s
 **Wajib `eas build`:**
 - Tambah/hapus/upgrade paket dengan kode native (apa pun `expo-*` ber-native, `react-native-*`)
 - `app.json`: daftar `plugins`, `permissions`, `android.package`, `expo-build-properties`, ikon
-- **Bump `expo.version`** — dengan policy `appVersion`, bump versi = runtime baru = APK lama TERPUTUS dari OTA sampai install build baru. Jangan bump kalau hanya kirim OTA.
+- **Bump `expo.version`** — dengan policy `appVersion`, bump versi = runtime baru = APK lama TERPUTUS dari OTA sampai install build baru. Jangan bump `app.json` kalau hanya kirim OTA; untuk memunculkan popup Changelog setelah OTA, cukup tambahkan entri versi baru (mis. `1.2.1`) di `src/constants/changelog.ts`.
 
 ```bash
 # OTA (JS-only) — WAJIB --environment

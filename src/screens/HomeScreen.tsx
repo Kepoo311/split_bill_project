@@ -91,6 +91,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
   useEffect(() => {
     loadHistory();
+    useUpdateStore.getState().checkChangelog();
   }, [loadHistory]);
 
   useEffect(() => {
