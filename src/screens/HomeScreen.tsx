@@ -602,14 +602,20 @@ const styles = StyleSheet.create({
   },
   categoryScrollContainer: {
     flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 40,
     marginBottom: 14,
   },
   categoryScroll: {
+    alignItems: 'center',
     gap: 10,
     paddingRight: 4,
   },
   categoryChip: {
-    paddingVertical: 9,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 8,
     paddingHorizontal: 15,
     backgroundColor: colors.surface,
     borderRadius: 999,
@@ -622,9 +628,11 @@ const styles = StyleSheet.create({
   },
   categoryChipText: {
     fontSize: 12.5,
+    lineHeight: 17,
     fontWeight: '500',
     color: colors.textSubtle,
     letterSpacing: 0.2,
+    includeFontPadding: false,
   },
   categoryChipTextActive: {
     color: colors.accent,
