@@ -12,7 +12,7 @@ Pengetahuan operasional proyek ini (untuk manusia & agent). Terakhir diperbarui:
 | Dev client & native | `expo-dev-client`, ML Kit OCR (`@react-native-ml-kit/text-recognition`), `react-native-share`, `react-native-view-shot`, `expo-camera`, `expo-image-picker`, `expo-local-authentication` |
 | EAS | Owner `kepoxx`, `projectId: 20466dcc-2296-4b56-a5ad-04f88c034647`, `appVersionSource: local`, `requireCommit: true` |
 | Channel OTA | `preview` (Android APK internal), `production` (APK); cek OTA saat launch, tiap 4 jam, & foreground (throttle 15m) |
-| Test | `npm test` — 191 check di 7 suite (`scripts/test-*.ts`), semua harus hijau |
+| Test | `npm test` — 267 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
 | Lint | `npx expo lint` (ESLint flat `eslint-config-expo/flat`) — dipertahankan **0 masalah** |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): Node 22 → `npm ci → tsc → lint → test` tiap push/PR |
 | Distribusi | APK internal via EAS + GitHub Release (tag `Beta`, rolling) |
@@ -69,7 +69,8 @@ src/
 ├── hooks/                       # useAppUpdates (siklus OTA), useCyberAlert
 ├── constants/changelog.ts       # Data changelog in-app
 ├── types/index.ts               # Model data (BillHistory, BillGroup, dll) & RootStackParamList
-├── utils/ocrParser.ts           # parser struk murni — 58+ test regression JANGAN rusakin invariant
+├── utils/ocrParser.ts           # parser struk murni — 8 suite test JANGAN rusakin invariant
+│                                # (predikat isSummaryLine vs isAdjustmentLine, lihat bagian "Cakupan format struk")
 ├── utils/ocrLearning.ts         # fitur belajar: cache koreksi + kamus merchant (re-parse data lama)
 ├── utils/ocrProcessor.ts        # rekonstruksi baris visual dari blok ML Kit
 ├── utils/calculateSplit.ts      # UANG — invariant: Σ totalBayar = grandTotal PERSIS
@@ -96,6 +97,52 @@ Config plugins aktif di `app.json`: `expo-build-properties` (Android ProGuard + 
 - Efek yang memicu setState sinkron → bungkus `Promise.resolve().then(...)` (aturan lint set-state-in-effect)
 - Aksesibilitas: `accessibilityRole`/`accessibilityLabel`, tap target ≥44pt
 - `switch` ke policy data baru → pikirkan validasi/migrasi di loader (`isValidBill` pola)
+
+## Cakupan format struk (parser OCR)
+
+`utils/ocrParser.ts` menangani beberapa tata letak sekaligus. Aturan desain yang
+sudah dilindungi test (`scripts/test-ocr-parser.ts`, `test-real-receipts.ts`,
+`test-ocr-formats.ts`) — **jangan disederhanakan tanpa menjalankan `npm test`**:
+
+- **Dua kelas footer.** `isSummaryLine` (subtotal/total/tunai/kembali/EDC/QRIS,
+  termasuk varian `jumlah bayar`, `total belanja`, `harga jual`) **menghentikan**
+  parsing; `isAdjustmentLine` (diskon/promo/voucher/service/pajak/ongkir/
+  kemasan/pembulatan/gratis) hanya **dilewati**. Kalau keduanya digabung lagi,
+  item yang dicetak setelah baris diskon (umum di supermarket) hilang.
+- **Jalur item berurutan:** cafe `nama` + `1x @15.000` → baris berbobot
+  (`1,25 KG`, `250 GR`, gram = harga/kg) → retail `nama qty unit total`
+  (divalidasi `qty × unit ≈ total`) → menu bernomor → `qty x harga` → nama+harga
+  satu baris → harga sendiri di baris berikutnya → **harga di depan nama**
+  (`IDR 12.500,- PARACETAMOL`) → nama menggantung (`pendingName`).
+- **Normalisasi teks** (`normalizeReceiptText` + `splitReceiptLines`): ribuan
+  jadi `15.000`, sen `Rp 23.000,00` → `23.000`, `IDR`/`Rp.` → `Rp `, `=` dibuang
+  (`2 x 15.000 = 30.000`), sufiks `,-` dibuang, spasi ganda dirapatkan.
+- **Header toko tidak menempel ke nama item**: nama item bisa terpecah beberapa
+  baris, jadi fragmen disimpan di `pendingParts` dengan **batas 2 fragmen** dan
+  dikosongkan saat baris alamat lewat (`resetPending()` di `isAddress`). Tanpa
+  ini, struk POS seperti "88 SHOT" / "BENEFIT COFFEE & SPACE" membuat nama item
+  pertama ikut membawa nama toko. Batas 2 **jangan** diturunkan ke 1: varian
+  seperti "Latte" + "Regular" harus tetap menyatu (jaga `test-real-receipts`
+  butir StopOne).
+- **Nama jalan sebagai fallback**: struk yang tidak mencetak nama item (CAREN,
+  SQUASH PRESSO) tetap memakai baris nama tersisa sebagai nama item — jangan
+  dibuang, itu jalur yang diuji.
+- **Nama bersih** (`pushPrice`): awalan qty POS, qty dalam kurung `(2)`, satuan
+  `2 BKS/1 PCS`, dan sisa tanda buka hasil potong OCR dibuang dari nama.
+- **Extras** (`detectReceiptExtras`): service + ongkir/pengiriman + kemasan
+  dijumlah per jenis label (nilai kembar = label ganda, dihitung sekali),
+  diskon diambil yang terbesar, `pembulatan`/`rounding` dilipat ke biaya
+  layanan (positif) / diskon (negatif) agar total aplikasi = total struk, dan
+  `termasuk pajak` mematikan inferensi pajak. Ada juga **rekonsiliasi grand
+  total**: bila `Grand Total` di struk cuma beda ≤ Rp 500 dari hitungan kita
+  (POS membulatkan tanpa mencetak baris pembulatan, mis. Faste 46.365 + 4.637 →
+  51.000), selisihnya dilipat sebagai pembulatan. Selisih lebih besar
+  diabaikan karena artinya item belum lengkap, bukan pembulatan.
+- **Alamat/kontak** digeneralisasi (jalan, kecamatan, kelurahan, provinsi,
+  kode pos 5 digit setelah koma, NPWP/invoice/telp). Kode pos **hanya**
+  dikenali bila didahului koma — tanpa itu harga 5 digit (`Nasi Goreng 15000`)
+  ikut terbuang.
+
 
 ## Pelajaran keras (jangan diulang)
 

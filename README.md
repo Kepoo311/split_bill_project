@@ -24,7 +24,7 @@ Aplikasi masih dalam tahap pengembangan. Hasil OCR dan parsing perlu diperiksa s
 
 - Memindai struk dengan kamera atau memilih foto dari galeri.
 - Mengenali teks struk secara lokal dengan Google ML Kit Text Recognition.
-- Menyusun teks OCR berdasarkan tata letak baris dan mendeteksi kandidat item serta harga — kuat untuk format kafe (Faste, StopOne) dan retail (Indomaret, Alfamart).
+- Menyusun teks OCR berdasarkan tata letak baris dan mendeteksi kandidat item serta harga — mendukung struk kafe/POS (`1x @15.000`), retail/minimarket (kolom qty–harga–total), item berbobot (`1,25 KG`), satuan (`2 BKS`), harga di depan nama, dan diskon per item di tengah daftar.
 - Memeriksa dan mengedit item hasil OCR secara manual.
 - Menambahkan anggota, lalu membagi item kepada satu atau beberapa orang; item tanpa pemilik dibagi ke semua anggota.
 - Membagi pajak, biaya layanan, dan diskon secara proporsional, dengan pembulatan *largest-remainder* agar total semua orang persis sama dengan grand total.
@@ -99,7 +99,8 @@ npm run android
 Verifikasi kualitas (sama dengan yang dijalankan CI):
 
 ```bash
-npm test          # 91+ test: parser OCR, parser struk asli, dan pembagian tagihan
+npm test          # 267 check di 9 suite: pembagian tagihan, saldo grup, statistik,
+                  # filter riwayat, parser OCR (dummy + struk asli + aneka format)
 npx tsc --noEmit  # typecheck
 npx expo lint     # lint (0 masalah dipertahankan)
 ```

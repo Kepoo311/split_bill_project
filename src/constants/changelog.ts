@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    version: '1.2.2',
+    date: '2026-12-06',
+    items: [
+      'Parser struk kini mendukung lebih banyak jenis nota: item setelah baris diskon/promo tidak lagi hilang',
+      'Dukungan struk pasar/toko buah (berat 1,25 KG / 250 GR) dan satuan 2 BKS / 1 PCS',
+      'Dukungan struk dengan harga di depan nama (IDR / Rp. / "15.000,-"), nominal sen ("Rp 23.000,00"), dan format "2 x 15.000 = 30.000"',
+      'Nama toko di bagian atas struk tidak lagi ikut menempel ke nama item pertama',
+      'Struk pesan-antar: ongkir dan biaya kemasan otomatis masuk Biaya Layanan',
+      'Baris pembulatan, pembulatan senyap pada Grand Total, dan catatan "harga sudah termasuk pajak" tidak lagi membuat total meleset',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '2026-11-30',
     items: [
