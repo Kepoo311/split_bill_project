@@ -42,11 +42,13 @@ OTA (`eas update`) hanya mengirim **bundle JS**. Perubahan native TIDAK PERNAH s
 - **Bump `expo.version`** — dengan policy `appVersion`, bump versi = runtime baru = APK lama TERPUTUS dari OTA sampai install build baru. Jangan bump `app.json` kalau hanya kirim OTA; untuk memunculkan popup Changelog setelah OTA, cukup tambahkan entri versi baru (mis. `1.2.1`) di `src/constants/changelog.ts`.
 
 ```bash
-# OTA (JS-only) — WAJIB --environment
-npx eas-cli@latest update --branch preview --platform android --environment production --non-interactive
+# OTA (JS-only) — WAJIB --environment. eas-cli >= 28 juga WAJIB --message,
+# dan `npx` di mesin ini butuh -y (tanpa itu npx menggantung menunggu prompt
+# "Need to install eas-cli").
+npx -y eas-cli@latest update --branch preview --platform android --environment production --message "ringkas perubahan" --non-interactive
 
 # Build native — JANGAN pakai --environment (ditolak)
-npx eas-cli@latest build -p android --profile preview --non-interactive
+npx -y eas-cli@latest build -p android --profile preview --non-interactive
 ```
 
 ⚠️ `eas update` ≠ `git push` — jalankan **keduanya**.

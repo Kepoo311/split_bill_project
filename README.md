@@ -113,10 +113,10 @@ Profil EAS: `preview` (APK, channel `preview`, distribusi internal) dan `product
 
 ```bash
 # Build APK baru (diperlukan saat modul native berubah)
-npx eas-cli build --platform android --profile preview
+npx -y eas-cli@latest build --platform android --profile preview
 
 # Update over-the-air untuk perubahan JavaScript saja (runtime harus cocok)
-npx eas-cli update --branch preview --platform android --environment production --non-interactive
+npx -y eas-cli@latest update --branch preview --platform android --environment production --message "ringkas perubahan" --non-interactive
 ```
 
 Distribusi APK dilakukan lewat GitHub Releases (tag `Beta`, di-update setiap rilis). `eas update` hanya mengirim bundle JS ke perangkat — **tidak** meng-push ke GitHub; jalankan `git push` terpisah.
