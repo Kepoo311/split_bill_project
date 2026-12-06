@@ -128,6 +128,56 @@ check('item terakhir tidak hilang', merged.length, 3);
 check('subtotal tetap 71.000', sum(merged), 71000);
 check('total aplikasi = total struk', appTotal(BENEFIT_MERGE), 78500);
 
+// "Dine In" tercetak tepat di tengah daftar menu. Kalau ML Kit menggabungkannya
+// dengan nama item, barisnya dulu dianggap metadata sehingga item itu HILANG
+// (gejala di perangkat: hanya 2 dari 3 menu yang muncul).
+console.log('\n[1d] "Dine In" menempel ke nama item / ke baris harga');
+const DINE_IN_NAME = `
+BENEFIT COFFEE & SPACE PAGAR ALAM
+Jl. Pagar Alam, Segala Mider, Tj Karang barat,
+Blueberry caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Moun blanc coffee Dine In
+1x Rp 25.000,00 Rp 25.000,00
+Apple caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Total Items 3
+Subtotal Rp 71.000,00
+Pajak Rp 7.100,00
+Pembulatan Rp 400,00
+Total Rp 78.500,00
+`;
+const DINE_IN_PRICE = `
+BENEFIT COFFEE & SPACE PAGAR ALAM
+Jl. Pagar Alam, Segala Mider, Tj Karang barat,
+Blueberry caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Moun blanc coffee
+Dine In 1x Rp 25.000,00 Rp 25.000,00
+Apple caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Total Items 3
+Subtotal Rp 71.000,00
+Pajak Rp 7.100,00
+Pembulatan Rp 400,00
+Total Rp 78.500,00
+`;
+const dineName = parseReceiptText(DINE_IN_NAME);
+check('nama item yg menempel "Dine In" tetap terbaca', priced(dineName), [
+  'Blueberry caffe latte M:23000',
+  'Moun blanc coffee:25000',
+  'Apple caffe latte M:23000',
+]);
+check('total aplikasi = total struk (nama)', appTotal(DINE_IN_NAME), 78500);
+const dinePrice = parseReceiptText(DINE_IN_PRICE);
+check('baris harga yg menempel "Dine In" tetap terbaca', dinePrice.length, 3);
+check('item tengah tidak hilang', sum(dinePrice), 71000);
+check('total aplikasi = total struk (harga)', appTotal(DINE_IN_PRICE), 78500);
+
 // ---------------------------------------------------------------------------
 // 2. Alfamart Jogja — nama di baris sendiri, tanpa pajak
 // ---------------------------------------------------------------------------

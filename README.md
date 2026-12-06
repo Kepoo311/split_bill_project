@@ -99,7 +99,7 @@ npm run android
 Verifikasi kualitas (sama dengan yang dijalankan CI):
 
 ```bash
-npm test          # 272 check di 9 suite: pembagian tagihan, saldo grup, statistik,
+npm test          # 277 check di 9 suite: pembagian tagihan, saldo grup, statistik,
                   # filter riwayat, parser OCR (dummy + struk asli + aneka format)
 npx tsc --noEmit  # typecheck
 npx expo lint     # lint (0 masalah dipertahankan)

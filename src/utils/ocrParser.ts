@@ -112,6 +112,24 @@ const stripTrailingSummary = (line: string) =>
     .replace(/\s+(?:t|o)tal\s*[:.]?\s*rp\s*[\d.,]+\s*$/i, '')
     .trim();
 
+/**
+ * Label "Dine In" / "Take Away" / "Quick Service" sering tercetak di tengah
+ * daftar menu (mis. di antara nama item dan baris harganya). Ketika ML Kit
+ * menggabungkannya dengan baris tetangga — "Moun blanc coffee Dine In" atau
+ * "Dine In 1x Rp 25.000,00" — baris itu dulu diklasifikasi metadata sehingga
+ * NAMA ITEM ikut terbuang dan item hilang. Label seperti ini hanya dibuang
+ * dari ujung baris, bukan membuang seluruh baris.
+ */
+const stripVendorNoise = (line: string) => {
+  const stripped = line
+    .replace(/^(?:dine\s*in|take\s*away|quick\s*service)\b[\s:.-]*/i, '')
+    .replace(/[\s:.-]+(?:dine\s*in|take\s*away|quick\s*service)\b[\s:.-]*$/i, '')
+    .trim();
+  // Baris yang isinya memang hanya label itu dibiarkan utuh agar tetap
+  // dikenali sebagai metadata.
+  return stripped || line;
+};
+
 const isNonItemLine = (line: string) =>
   !line ||
   isAddress(line) ||
@@ -421,9 +439,9 @@ export const parseReceiptText = (ocrRawText: string): BillItem[] => {
   };
 
   for (const rawLine of lines) {
-    // Baris item yang ikut menempel dengan label footer dipotong dulu, supaya
-    // item terakhir tidak hilang (lihat stripTrailingSummary).
-    const line = stripTrailingSummary(rawLine);
+    // Label vendor yang menempel & potongan footer dipotong dulu, supaya nama
+    // dan harga item tidak ikut hilang (lihat stripVendorNoise / stripTrailingSummary).
+    const line = stripVendorNoise(stripTrailingSummary(rawLine));
     if (isSummaryLine(line)) break;
     if (isAdjustmentLine(line)) continue;
     if (isNonItemLine(line)) {
