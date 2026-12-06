@@ -13,6 +13,7 @@ export const CHANGELOG = [
       'Item tidak lagi hilang ketika label "Dine In" tercetak di tengah daftar menu dan ikut menempel pada nama item',
       'Hasil scan ulang foto yang sama tidak lagi memakai koreksi lama: cache belajar OCR kini mengikuti versi parser, jadi perbaikan terbaru selalu dipakai',
       'Peringatan halus di layar menu bila jumlah item terbaca kurang dari "Total Items" di struk',
+      'Nominal dengan spasi di dalam sen ("Rp 25.000, 00") dari hasil OCR kini tetap terbaca, dan tombol Salin/Tutup di dialog tetap terlihat meski teksnya panjang',
     ],
   },
   {

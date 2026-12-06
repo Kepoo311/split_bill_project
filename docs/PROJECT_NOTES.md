@@ -12,7 +12,7 @@ Pengetahuan operasional proyek ini (untuk manusia & agent). Terakhir diperbarui:
 | Dev client & native | `expo-dev-client`, ML Kit OCR (`@react-native-ml-kit/text-recognition`), `react-native-share`, `react-native-view-shot`, `expo-camera`, `expo-image-picker`, `expo-local-authentication` |
 | EAS | Owner `kepoxx`, `projectId: 20466dcc-2296-4b56-a5ad-04f88c034647`, `appVersionSource: local`, `requireCommit: true` |
 | Channel OTA | `preview` (Android APK internal), `production` (APK); cek OTA saat launch, tiap 4 jam, & foreground (throttle 15m) |
-| Test | `npm test` — 280 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
+| Test | `npm test` — 286 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
 | Lint | `npx expo lint` (ESLint flat `eslint-config-expo/flat`) — dipertahankan **0 masalah** |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): Node 22 → `npm ci → tsc → lint → test` tiap push/PR |
 | Distribusi | APK internal via EAS + GitHub Release (tag `Beta`, rolling) |
@@ -117,8 +117,14 @@ sudah dilindungi test (`scripts/test-ocr-parser.ts`, `test-real-receipts.ts`,
   satu baris → harga sendiri di baris berikutnya → **harga di depan nama**
   (`IDR 12.500,- PARACETAMOL`) → nama menggantung (`pendingName`).
 - **Normalisasi teks** (`normalizeReceiptText` + `splitReceiptLines`): ribuan
-  jadi `15.000`, sen `Rp 23.000,00` → `23.000`, `IDR`/`Rp.` → `Rp `, `=` dibuang
+  jadi `15.000`, sen `Rp 23.000,00` **dan varian spasi `Rp 25.000, 00`** →
+  `23.000` / `25.000` (OCR asli sering menyisipkan spasi di dalam sen; tanpa ini
+  baris harga tidak dikenali dan item hilang), `IDR`/`Rp.` → `Rp `, `=` dibuang
   (`2 x 15.000 = 30.000`), sufiks `,-` dibuang, spasi ganda dirapatkan.
+- **Golden fixture OCR perangkat**: `scripts/test-ocr-receipts-2026.ts` butir
+  `[1e]` memuat teks OCR MENTAH dari HP user (dengan `Ix`, `ix`,
+  `Rp 25.000, 00`, `Tipe Penjua lan`, `J1. Pagar`, `Benef it`). Jangan diubah —
+  setiap perbaikan parser harus lulus fixture ini.
 - **Header toko tidak menempel ke nama item**: nama item bisa terpecah beberapa
   baris, jadi fragmen disimpan di `pendingParts` dengan **batas 2 fragmen** dan
   dikosongkan saat baris alamat lewat (`resetPending()` di `isAddress`). Tanpa

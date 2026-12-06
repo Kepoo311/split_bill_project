@@ -60,17 +60,18 @@ export const CyberModal: React.FC<CyberModalProps> = ({
         />
         <View style={styles.card}>
           <AppText style={styles.title} accessibilityRole="header">{title}</AppText>
-          {message ? <AppText style={styles.message}>{message}</AppText> : null}
 
-          {children ? (
-            <ScrollView
-              style={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              {children}
-            </ScrollView>
-          ) : null}
+          {/* Pesan + children dibungkus satu ScrollView: teks panjang (mis. teks
+              OCR mentah) tidak lagi mendorong baris tombol keluar kartu. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {message ? <AppText style={styles.message}>{message}</AppText> : null}
+            {children}
+          </ScrollView>
 
           <View style={styles.buttonRow}>
             {buttons.map((btn, idx) => {
@@ -149,9 +150,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textMuted,
     lineHeight: 18,
-    marginBottom: 16,
+    marginBottom: 12,
   },
-  content: { flexGrow: 0, maxHeight: 360 },
+  body: { flexShrink: 1 },
+  bodyContent: { paddingBottom: 2 },
   buttonRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

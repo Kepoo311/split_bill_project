@@ -179,6 +179,61 @@ check('item tengah tidak hilang', sum(dinePrice), 71000);
 check('total aplikasi = total struk (harga)', appTotal(DINE_IN_PRICE), 78500);
 
 // ---------------------------------------------------------------------------
+// 1e. TEKS OCR MENTAH dari perangkat user (Golden fixture — jangan diubah
+//     tanpa alasan). Ciri khas OCR asli yang harus tetap tertangani:
+//     "Ix"/"ix" (salah baca "1x"), "Rp 25.000, 00" (spasi di dalam sen),
+//     "Tipe Penjua lan" (kata terpecah), "J1. Pagar" (huruf l → 1).
+// ---------------------------------------------------------------------------
+console.log('\n[1e] Teks OCR mentah asli perangkat (Benefit)');
+const BENEFIT_DEVICE_OCR = `
+BENE
+BENEFIT COFFEE & SPACE PAGAR ALAM
+J1. Pagar Alam, Sega la Mider, Tj Karang
+barat,
+Nomor Telepon: 081366818619
+Tanggal: 06/12/2026 15:40
+Nomor Pesanan: POS-061226-36
+Pelanggan: 4
+Tipe Penjua lan: Normal
+Pengguna: benefit coffee & space
+Kasir: benefit coffee & space
+Blueberry caffe latte
+M
+Ix Rp 23.000,00 Rp 23.000,00
+Moun blanc coffee
+Dine In
+ix Rp 25.000,00 Rp 25.000, 00
+Apple caife latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Total Items 3
+Subtotal Rp 71.000,00
+Pajak Rp 7.100,00
+Pembulatan Rp 400,00
+Total Rp 78.500,00
+Pembayaran
+QRIS Rp 78.500,00
+Kembalian Rp 0,00
+instagram: Benefitcoffee
+Thankyou And Enjoy With Benef it <3
+Hai kak Jika ada masalah terhadap pemesanan
+Dan pelayanan hub 0813-6681-8619
+Sandi WiFi : benef it77
+`;
+const device = parseReceiptText(BENEFIT_DEVICE_OCR);
+check('3 item terbaca dari OCR asli', device.length, 3);
+check('nama & harga sesuai struk', priced(device), [
+  'Blueberry caffe latte M:23000',
+  'Moun blanc coffee:25000',
+  'Apple caife latte M:23000',
+]);
+check('subtotal 71.000', sum(device), 71000);
+const deviceExtras = detectReceiptExtras(BENEFIT_DEVICE_OCR, sum(device));
+check('pajak 7.100', deviceExtras.taxNominal, 7100);
+check('service hanya pembulatan 400 (bukan nomor HP)', deviceExtras.serviceCharge, 400);
+check('total aplikasi = total struk', appTotal(BENEFIT_DEVICE_OCR), 78500);
+
+// ---------------------------------------------------------------------------
 // 2. Alfamart Jogja — nama di baris sendiri, tanpa pajak
 // ---------------------------------------------------------------------------
 const ALFAMART = `

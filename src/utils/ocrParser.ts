@@ -14,14 +14,14 @@ import { generateId } from './ids';
  *    teks OCR identik dan cache lama dipakai ulang).
  *  - Entri learning lama (tanpa `parserVersion`) diperlakukan sebagai versi 0.
  */
-export const PARSER_VERSION = 1;
+export const PARSER_VERSION = 2;
 
 const normalizeReceiptText = (text: string) =>
   text
     .replace(/(\d+)\s*[.,]\s*(\d{3})\b/g, '$1.$2')
-    // Sen gaya "Rp 23.000,00" / "1.500.00" — dua nol di belakang pemisah
-    // bukan bagian dari harga.
-    .replace(/(\d)[.,]0{2}(?=$|\s)/g, '$1')
+    // Sen gaya "Rp 23.000,00" / "Rp 25.000, 00" (OCR kadang menyisipkan spasi
+    // sebelum nol) — dua nol di belakang pemisah bukan bagian dari harga.
+    .replace(/(\d)[.,]\s*0{2}(?=$|\s)/g, '$1')
     // "IDR 15.000" / "Rp.15.000" → bentuk kanonik "Rp 15.000".
     .replace(/\bIDR\b/gi, 'Rp')
     .replace(/\brp\.?\s*/gi, 'Rp ')
