@@ -140,6 +140,16 @@ export const OcrScreen: React.FC<Props> = ({ navigation, route }) => {
         setLearnNote(`${outcome.fixes} perbaikan otomatis dari koreksi sebelumnya`);
       }
       const finalItems = outcome.items;
+      // Struk biasanya mencetak jumlah item. Kalau hasil parser kurang dari itu,
+      // beri tahu user supaya tidak diam-diam kehilangan item.
+      const expectedCount = Number(
+        receiptText.match(/(?:total\s*items?|total\s*qty|al\s*item|jumlah\s*item)\s*[:.]?\s*(\d{1,2})/i)?.[1] ?? 0,
+      );
+      if (expectedCount > finalItems.length && !outcome.cacheHit) {
+        setLearnNote(
+          `Struk menulis ${expectedCount} item, ${finalItems.length} terbaca — lengkapi dengan "+ Item" bila ada yang kurang`,
+        );
+      }
       const parsedSubtotal = finalItems.reduce((sum, item) => sum + item.harga, 0);
       const extras = detectReceiptExtras(receiptText, parsedSubtotal);
       if (extras.taxMode === 'nominal' && extras.taxNominal > 0) {

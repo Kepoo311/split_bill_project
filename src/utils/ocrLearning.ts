@@ -1,5 +1,5 @@
 import { BillItem, LearningData } from '../types';
-import { parseReceiptText } from './ocrParser';
+import { PARSER_VERSION, parseReceiptText } from './ocrParser';
 import { generateId } from './ids';
 
 /**
@@ -125,7 +125,12 @@ export const buildLearningIndex = (entries: LearningData[]): LearningIndex => {
   const sorted = [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   sorted.forEach((entry) => {
-    cache.set(normalizeText(entry.rawOcrText), entry.correctedItems);
+    // Cache koreksi (L1) hanya berlaku untuk parser versi yang sama. Entri lama
+    // tanpa `parserVersion` dianggap versi 0 sehingga tidak menutupi hasil
+    // parser baru — koreksi nama (L2) tetap dipakai dari semua entri.
+    if ((entry.parserVersion ?? 0) === PARSER_VERSION) {
+      cache.set(normalizeText(entry.rawOcrText), entry.correctedItems);
+    }
 
     const { key, name } = detectMerchant(entry.rawOcrText);
     const profile = ensureProfile(merchants, key, name);

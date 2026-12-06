@@ -11,6 +11,8 @@ export const CHANGELOG = [
       'Baris pembulatan, pembulatan senyap pada Grand Total, dan catatan "harga sudah termasuk pajak" tidak lagi membuat total meleset',
       'Nomor HP/WA di baris "pelayanan hub ..." tidak lagi terbaca sebagai Biaya Layanan, dan item terakhir tidak hilang saat barisnya menempel dengan label Total',
       'Item tidak lagi hilang ketika label "Dine In" tercetak di tengah daftar menu dan ikut menempel pada nama item',
+      'Hasil scan ulang foto yang sama tidak lagi memakai koreksi lama: cache belajar OCR kini mengikuti versi parser, jadi perbaikan terbaru selalu dipakai',
+      'Peringatan halus di layar menu bila jumlah item terbaca kurang dari "Total Items" di struk',
     ],
   },
   {

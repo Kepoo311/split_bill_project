@@ -50,6 +50,12 @@ export interface LearningData {
   rawOcrText: string;
   correctedItems: BillItem[];
   createdAt: string;
+  /**
+   * Versi `PARSER_VERSION` saat koreksi disimpan. Cache koreksi (L1) hanya
+   * dipakai untuk struk yang sama bila versinya cocok — supaya perbaikan parser
+   * tidak tertutup hasil lama. Entri lama tanpa field ini = versi 0.
+   */
+  parserVersion?: number;
 }
 
 export interface GroupEntry {

@@ -3,7 +3,7 @@
  * Jalankan: npm test
  */
 import { buildLearningIndex, applyLearning } from '../src/utils/ocrLearning';
-import { parseReceiptText } from '../src/utils/ocrParser';
+import { PARSER_VERSION, parseReceiptText } from '../src/utils/ocrParser';
 import type { BillItem, LearningData } from '../src/types';
 
 let failures = 0;
@@ -21,6 +21,8 @@ const entry = (rawOcrText: string, corrected: BillItem[], createdAt: string): Le
   rawOcrText,
   correctedItems: corrected,
   createdAt,
+  // Entri baru selalu membawa versi parser; cache L1 hanya dipakai bila cocok.
+  parserVersion: PARSER_VERSION,
 });
 const item = (nama_item: string, harga: number): BillItem => ({
   id: `${nama_item}-${harga}`,
@@ -139,6 +141,37 @@ const idx6 = buildLearningIndex([
   entry('CAREN\n1x 14.000 14.000\nTotal 14.000', [item('CAREN', 14000), item('Parkir', 3000)], '2026-10-01T10:00:00Z'),
 ]);
 check('index dibangun tanpa crash', idx6.merchants.size >= 1, true);
+
+console.log('\n[7] Cache koreksi tidak boleh menutupi parser versi baru');
+const legacyEntry: LearningData = {
+  id: 'legacy',
+  rawOcrText: 'CAREN\n1x 14.000 14.000\nTotal 14.000',
+  correctedItems: [item('Kopi Caren', 14000)],
+  createdAt: '2026-10-01T10:00:00Z',
+}; // entri lama: tanpa parserVersion
+check(
+  'cache lama (tanpa versi) diabaikan',
+  applyLearning([], 'CAREN\n1x 14.000 14.000\nTotal 14.000', buildLearningIndex([legacyEntry])).cacheHit,
+  false,
+);
+check(
+  'cache versi lain diabaikan',
+  applyLearning(
+    [],
+    'CAREN\n1x 14.000 14.000\nTotal 14.000',
+    buildLearningIndex([{ ...legacyEntry, parserVersion: PARSER_VERSION + 1 }]),
+  ).cacheHit,
+  false,
+);
+check(
+  'cache versi sama tetap dipakai',
+  applyLearning(
+    [],
+    'CAREN\n1x 14.000 14.000\nTotal 14.000',
+    buildLearningIndex([{ ...legacyEntry, parserVersion: PARSER_VERSION }]),
+  ).cacheHit,
+  true,
+);
 
 console.log(`\n${failures === 0 ? 'SEMUA TEST LULUS' : `${failures} TEST GAGAL`}`);
 if (failures > 0) throw new Error(`${failures} test learning gagal`);

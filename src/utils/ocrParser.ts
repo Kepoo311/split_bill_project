@@ -1,6 +1,21 @@
 import { BillItem } from '../types/index';
 import { generateId } from './ids';
 
+/**
+ * Versi logika parser. Dinaikkan setiap kali `parseReceiptText` /
+ * `detectReceiptExtras` berubah cara kerjanya.
+ *
+ * Dipakai dua hal:
+ *  - `ocrLearning.buildLearningIndex` hanya memakai cache koreksi (L1) yang
+ *    dibuat parser versi yang SAMA. Tanpa ini, struk yang pernah di-scan dan
+ *    dikoreksi sebelum perbaikan parser akan selalu menampilkan hasil lama —
+ *    seolah perbaikan tidak jalan (kasus nyata: struk Benefit tetap 2 dari 3
+ *    menu walau parser sudah diperbaiki, karena foto yang sama menghasilkan
+ *    teks OCR identik dan cache lama dipakai ulang).
+ *  - Entri learning lama (tanpa `parserVersion`) diperlakukan sebagai versi 0.
+ */
+export const PARSER_VERSION = 1;
+
 const normalizeReceiptText = (text: string) =>
   text
     .replace(/(\d+)\s*[.,]\s*(\d{3})\b/g, '$1.$2')

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BillHistory, LearningData, BillItem, PaymentMethod, BillGroup } from '../types';
 import { generateId } from '../utils/ids';
+import { PARSER_VERSION } from '../utils/ocrParser';
 import { deleteLocalFile } from '../utils/localFiles';
 import { useGroupStore } from './groupStore';
 
@@ -156,6 +157,8 @@ export const useBillStore = create<BillState>((set, get) => ({
         rawOcrText,
         correctedItems,
         createdAt: new Date().toISOString(),
+        // Cache koreksi hanya dipakai parser dengan versi yang sama.
+        parserVersion: PARSER_VERSION,
       };
       // Struk yang sama di-scan ulang menimpa koreksi lama (dedupe), jumlah
       // entri dibatasi agar storage tidak tumbuh tanpa akhir.

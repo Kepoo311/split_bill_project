@@ -12,7 +12,7 @@ Pengetahuan operasional proyek ini (untuk manusia & agent). Terakhir diperbarui:
 | Dev client & native | `expo-dev-client`, ML Kit OCR (`@react-native-ml-kit/text-recognition`), `react-native-share`, `react-native-view-shot`, `expo-camera`, `expo-image-picker`, `expo-local-authentication` |
 | EAS | Owner `kepoxx`, `projectId: 20466dcc-2296-4b56-a5ad-04f88c034647`, `appVersionSource: local`, `requireCommit: true` |
 | Channel OTA | `preview` (Android APK internal), `production` (APK); cek OTA saat launch, tiap 4 jam, & foreground (throttle 15m) |
-| Test | `npm test` — 277 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
+| Test | `npm test` — 280 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
 | Lint | `npx expo lint` (ESLint flat `eslint-config-expo/flat`) — dipertahankan **0 masalah** |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): Node 22 → `npm ci → tsc → lint → test` tiap push/PR |
 | Distribusi | APK internal via EAS + GitHub Release (tag `Beta`, rolling) |
@@ -151,6 +151,12 @@ sudah dilindungi test (`scripts/test-ocr-parser.ts`, `test-real-receipts.ts`,
   tanpa mencetak baris pembulatan, mis. Faste 46.365 + 4.637 → 51.000),
   selisihnya dilipat sebagai pembulatan; selisih lebih besar diabaikan karena
   artinya item belum lengkap, bukan pembulatan.
+- **Pelajaran keras** — `PARSER_VERSION` (`utils/ocrParser.ts`): cache koreksi
+  (L1) hanya dipakai bila versinya sama, karena foto yang sama menghasilkan teks
+  OCR identik — tanpa guard ini perbaikan parser **tidak pernah terlihat** di
+  perangkat (kasus: struk Benefit tetap 2 item padahal parser sudah diperbaiki).
+  **Naikkan `PARSER_VERSION` setiap kali `parseReceiptText`/`detectReceiptExtras`
+  berubah cara kerjanya.**
 - **Alamat/kontak** digeneralisasi (jalan, kecamatan, kelurahan, provinsi,
   kode pos 5 digit setelah koma, NPWP/invoice/telp). Kode pos **hanya**
   dikenali bila didahului koma — tanpa itu harga 5 digit (`Nasi Goreng 15000`)
