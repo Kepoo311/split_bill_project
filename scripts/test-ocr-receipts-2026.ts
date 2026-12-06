@@ -67,6 +67,10 @@ Pembayaran
 QRIS Rp 78.500,00
 Kembalian Rp 0,00
 instagram: Benefitcoffee_
+Thankyou And Enjoy With Benefit <3
+Hai kak Jika ada masalah terhadap pemesanan
+Dan pelayanan hub 0813-6661-8619
+Sandi WiFi : benefit77
 `;
 
 console.log('\n[1] Benefit Coffee — sen ",00", nama di atas harga, pembulatan 400');
@@ -84,6 +88,45 @@ const benefitExtras = detectReceiptExtras(BENEFIT, sum(benefit));
 check('pajak', benefitExtras.taxNominal, 7100);
 check('pembulatan masuk biaya layanan', benefitExtras.serviceCharge, 400);
 check('total aplikasi = total struk', appTotal(BENEFIT), 78500);
+
+// Baris kontak di footer ("Dan pelayanan hub 0813-6661-8619") pernah terbaca
+// sebagai biaya layanan Rp 8.619 + pembulatan 400 = 9.019. Nomor HP tidak
+// boleh jadi nominal.
+console.log('\n[1b] Baris kontak / nomor HP tidak boleh menjadi biaya');
+const KONTAK = `
+TOKO MAKMUR
+Nasi Goreng 15.000
+Info & pelayanan hub 0813-6661-8619
+Total 15.000
+`;
+check('nomor HP di baris "pelayanan" diabaikan', detectReceiptExtras(KONTAK, 15000).serviceCharge, 0);
+check('total tetap 15.000', appTotal(KONTAK), 15000);
+
+// ML Kit kadang menggabung baris harga item terakhir dengan label footer
+// menjadi satu baris ("... Rp 23.000,00 Total Items 3") sehingga item hilang.
+console.log('\n[1c] Baris harga menempel dengan "Total Items 3" (merge OCR)');
+const BENEFIT_MERGE = `
+BENEFIT COFFEE & SPACE PAGAR ALAM
+Jl. Pagar Alam, Segala Mider, Tj Karang barat,
+Tanggal: 06/12/2026 15:40
+Blueberry caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00
+Moun blanc coffee
+Dine In
+1x Rp 25.000,00 Rp 25.000,00
+Apple caffe latte
+M
+1x Rp 23.000,00 Rp 23.000,00 Total Items 3
+Subtotal Rp 71.000,00
+Pajak Rp 7.100,00
+Pembulatan Rp 400,00
+Total Rp 78.500,00
+`;
+const merged = parseReceiptText(BENEFIT_MERGE);
+check('item terakhir tidak hilang', merged.length, 3);
+check('subtotal tetap 71.000', sum(merged), 71000);
+check('total aplikasi = total struk', appTotal(BENEFIT_MERGE), 78500);
 
 // ---------------------------------------------------------------------------
 // 2. Alfamart Jogja — nama di baris sendiri, tanpa pajak

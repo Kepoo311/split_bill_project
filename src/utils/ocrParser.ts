@@ -95,6 +95,23 @@ const isAdjustmentLine = (line: string) =>
  */
 const isFooter = (line: string) => isSummaryLine(line) || isAdjustmentLine(line);
 
+/**
+ * Baris item yang ikut menempel dengan label footer karena ML Kit menggabung
+ * dua baris visual ("1x Rp 23.000,00 Rp 23.000,00 Total Items 3") membuat item
+ * terakhir hilang — baris seperti itu tidak cocok pola harga mana pun.
+ * Potongan footer di ujung dibuang lebih dulu.
+ *
+ * Sengaja sempit: hanya label footer yang sudah dikenal, dan "total" hanya
+ * dipotong bila disertai "Rp" — supaya nama produk seperti "PAKET TOTAL
+ * 25.000" tidak ikut terpotong.
+ */
+const stripTrailingSummary = (line: string) =>
+  line
+    .replace(/\s+(?:grand\s*)?(?:total\s*(?:items?|qty|produk)|al\s*item)\s*[:.]?\s*\d*\s*$/i, '')
+    .replace(/\s+(?:sub\s*total|grand\s*total|total\s*bayar|harga\s*jual)\s*[:.]?\s*(?:rp\s*)?[\d.,]+\s*$/i, '')
+    .replace(/\s+(?:t|o)tal\s*[:.]?\s*rp\s*[\d.,]+\s*$/i, '')
+    .trim();
+
 const isNonItemLine = (line: string) =>
   !line ||
   isAddress(line) ||
@@ -403,7 +420,10 @@ export const parseReceiptText = (ocrRawText: string): BillItem[] => {
     pendingQuantity = 1;
   };
 
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    // Baris item yang ikut menempel dengan label footer dipotong dulu, supaya
+    // item terakhir tidak hilang (lihat stripTrailingSummary).
+    const line = stripTrailingSummary(rawLine);
     if (isSummaryLine(line)) break;
     if (isAdjustmentLine(line)) continue;
     if (isNonItemLine(line)) {
@@ -589,17 +609,25 @@ const extractAmounts = (line: string) => {
 export const detectReceiptExtras = (ocrRawText: string, subtotal = 0): ParsedExtras => {
   const lines = splitReceiptLines(ocrRawText);
 
+  // Baris kontak sering mengandung kata yang mirip label biaya ("Dan
+  // pelayanan hub 0813-6661-8619") — nomor HP/WA tidak boleh dibaca sebagai
+  // nominal rupiah. Baris seperti ini dilewati sepenuhnya saat mencari biaya.
+  const isContactLine = (line: string) =>
+    /(?:hub|telp|tlp|telepon|whatsapp|instagram|facebook|email|surel|sms|call\s*center|cs\b|sandi|wifi|password|follow|kunjungi|website|www\.)/i.test(
+      line,
+    ) || /\b0\d{2,3}[-.\s]?\d{3,4}[-.\s]?\d{3,4}\b/.test(line);
+
   const labelAmount = (pattern: RegExp) => {
     const candidates: number[] = [];
     for (let i = 0; i < lines.length; i++) {
-      if (!pattern.test(lines[i])) continue;
+      if (!pattern.test(lines[i]) || isContactLine(lines[i])) continue;
       const sameLine = extractAmounts(lines[i]);
       candidates.push(...sameLine);
       if (sameLine.length) continue;
 
       // Some thermal printers OCR labels and right-aligned values as adjacent rows.
       for (let j = i + 1; j < Math.min(i + 3, lines.length); j++) {
-        if (isFooter(lines[j]) || /subtotal|grand total|total\b/i.test(lines[j])) break;
+        if (isFooter(lines[j]) || isContactLine(lines[j]) || /subtotal|grand total|total\b/i.test(lines[j])) break;
         const amounts = extractAmounts(lines[j]);
         candidates.push(...amounts);
         if (amounts.length) break;
@@ -708,9 +736,9 @@ export const detectReceiptExtras = (ocrRawText: string, subtotal = 0): ParsedExt
 
   // Rekonsiliasi total: sebagian POS membulatkan grand total TANPA mencetak
   // baris pembulatan (mis. 46.365 + 4.637 = 51.002 tapi struk menulis
-  // "Grand Total 51.000"). Selisih kecil (<= Rp 500) dilipat sebagai
-  // pembulatan; selisih besar diabaikan karena biasanya berarti item belum
-  // lengkap, bukan pembulatan.
+  // "Grand Total 51.000"). Hanya selisih <= Rp 500 yang dianggap pembulatan —
+  // batas absolut, bukan persentase, supaya angka struk yang salah baca tidak
+  // pernah berubah menjadi "biaya" besar di aplikasi.
   const grandTotalLine =
     lines.find((line) => /grand\s*total/i.test(line)) ??
     lines.find((line) =>
@@ -720,7 +748,7 @@ export const detectReceiptExtras = (ocrRawText: string, subtotal = 0): ParsedExt
   if (grandTotalAmount > 0 && detectedSubtotal > 0 && taxPercent === 0) {
     const expected = detectedSubtotal + validTax + extraService - extraDiscount;
     const diff = grandTotalAmount - expected;
-    if (Math.abs(diff) > 0 && Math.abs(diff) <= Math.max(500, grandTotalAmount * 0.001)) {
+    if (Math.abs(diff) > 0 && Math.abs(diff) <= 500) {
       if (diff > 0) extraService += diff;
       else extraDiscount += -diff;
     }

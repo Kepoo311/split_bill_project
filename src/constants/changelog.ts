@@ -9,6 +9,7 @@ export const CHANGELOG = [
       'Nama toko di bagian atas struk tidak lagi ikut menempel ke nama item pertama',
       'Struk pesan-antar: ongkir dan biaya kemasan otomatis masuk Biaya Layanan',
       'Baris pembulatan, pembulatan senyap pada Grand Total, dan catatan "harga sudah termasuk pajak" tidak lagi membuat total meleset',
+      'Nomor HP/WA di baris "pelayanan hub ..." tidak lagi terbaca sebagai Biaya Layanan, dan item terakhir tidak hilang saat barisnya menempel dengan label Total',
     ],
   },
   {

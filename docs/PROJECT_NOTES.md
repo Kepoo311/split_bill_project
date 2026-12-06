@@ -12,7 +12,7 @@ Pengetahuan operasional proyek ini (untuk manusia & agent). Terakhir diperbarui:
 | Dev client & native | `expo-dev-client`, ML Kit OCR (`@react-native-ml-kit/text-recognition`), `react-native-share`, `react-native-view-shot`, `expo-camera`, `expo-image-picker`, `expo-local-authentication` |
 | EAS | Owner `kepoxx`, `projectId: 20466dcc-2296-4b56-a5ad-04f88c034647`, `appVersionSource: local`, `requireCommit: true` |
 | Channel OTA | `preview` (Android APK internal), `production` (APK); cek OTA saat launch, tiap 4 jam, & foreground (throttle 15m) |
-| Test | `npm test` — 267 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
+| Test | `npm test` — 272 check di 9 suite (`scripts/test-*.ts`), semua harus hijau |
 | Lint | `npx expo lint` (ESLint flat `eslint-config-expo/flat`) — dipertahankan **0 masalah** |
 | CI | GitHub Actions (`.github/workflows/ci.yml`): Node 22 → `npm ci → tsc → lint → test` tiap push/PR |
 | Distribusi | APK internal via EAS + GitHub Release (tag `Beta`, rolling) |
@@ -135,11 +135,14 @@ sudah dilindungi test (`scripts/test-ocr-parser.ts`, `test-real-receipts.ts`,
   dijumlah per jenis label (nilai kembar = label ganda, dihitung sekali),
   diskon diambil yang terbesar, `pembulatan`/`rounding` dilipat ke biaya
   layanan (positif) / diskon (negatif) agar total aplikasi = total struk, dan
-  `termasuk pajak` mematikan inferensi pajak. Ada juga **rekonsiliasi grand
-  total**: bila `Grand Total` di struk cuma beda ≤ Rp 500 dari hitungan kita
-  (POS membulatkan tanpa mencetak baris pembulatan, mis. Faste 46.365 + 4.637 →
-  51.000), selisihnya dilipat sebagai pembulatan. Selisih lebih besar
-  diabaikan karena artinya item belum lengkap, bukan pembulatan.
+  `termasuk pajak` mematikan inferensi pajak. **Baris kontak** (mengandung
+  hub/telp/WA/IG/email atau nomor HP `0xxx-xxxx-xxxx`) diabaikan mutlak —
+  dulu "Dan pelayanan hub 0813-6661-8619" jadi Biaya Layanan Rp 8.619.
+  **Rekonsiliasi grand total**: bila `Grand Total` di struk cuma beda
+  ≤ Rp 500 (absolut, bukan persentase) dari hitungan kita (POS membulatkan
+  tanpa mencetak baris pembulatan, mis. Faste 46.365 + 4.637 → 51.000),
+  selisihnya dilipat sebagai pembulatan; selisih lebih besar diabaikan karena
+  artinya item belum lengkap, bukan pembulatan.
 - **Alamat/kontak** digeneralisasi (jalan, kecamatan, kelurahan, provinsi,
   kode pos 5 digit setelah koma, NPWP/invoice/telp). Kode pos **hanya**
   dikenali bila didahului koma — tanpa itu harga 5 digit (`Nasi Goreng 15000`)
